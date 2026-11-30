@@ -1,11 +1,12 @@
 'use client';
 
-import { FC, FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { FC, FormEvent, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.provider';
 import {
   Board,
+  MAX_EDITING,
   MediaCard,
   SIDX,
   STATUSES,
@@ -13,6 +14,7 @@ import {
   diffDays,
   editRange,
   fmt,
+  iso,
   prepareMove,
   safeUrl,
   sevOf,
@@ -38,6 +40,66 @@ const loadPrefs = (): Prefs => {
 
 const NO_PERSON = '(chưa gán)';
 const NO_STREAM = 'Chưa gắn luồng';
+const VISIBLE_CARDS = 3; // mỗi cột hiện 3 thẻ, còn lại cuộn trong cột
+
+// Ngày dự kiến để thẻ sang cột kế tiếp.
+const nextStep = (board: Board, c: MediaCard): { label: string; date: string } | null => {
+  switch (c.status || 'kich-ban') {
+    case 'kich-ban':
+    case 'cho-quay':
+      return { label: 'Quay', date: c.shootDate || '' };
+    case 'da-quay':
+      return { label: 'Bắt đầu dựng', date: c.editStart || '' };
+    case 'dang-dung':
+      return { label: 'Dựng xong', date: c.editEnd || '' };
+    case 'cho-duyet': {
+      const at = c.stageAt?.['cho-duyet'];
+      const due = at ? new Date(Date.parse(at) + (board.config.reviewHours || 24) * 3600000) : null;
+      return { label: 'Hạn duyệt', date: due ? iso(due) : '' };
+    }
+    default:
+      return null; // "Lên lịch phát": bước kế chính là ngày phát
+  }
+};
+
+const Stat: FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="flex flex-col min-w-0">
+    <span className="text-[10.5px] text-textItemBlur truncate">{label}</span>
+    <span className={clsx('font-mono text-[12px] font-[600] tabular-nums truncate', !value && 'text-[#FF5A52]')}>
+      {value || 'chưa điền'}
+    </span>
+  </div>
+);
+
+// Danh sách thẻ của cột: cao đúng bằng 3 thẻ đầu, nhiều hơn thì cuộn.
+const CardList: FC<{ children: ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [max, setMax] = useState<number>();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const items = Array.from(el.children) as HTMLElement[];
+    if (items.length <= VISIBLE_CARDS) {
+      setMax(undefined);
+      return;
+    }
+    const head = items.slice(0, VISIBLE_CARDS);
+    const measure = () => setMax(head.reduce((h, x) => h + x.offsetHeight, 0) + (head.length - 1) * 8);
+    measure();
+    const ro = new ResizeObserver(measure);
+    head.forEach((x) => ro.observe(x));
+    return () => ro.disconnect();
+  }, [children]);
+  return (
+    <div
+      ref={ref}
+      style={max ? { maxHeight: max } : undefined}
+      className={clsx('flex flex-col gap-[8px] [&>*]:shrink-0', max && 'overflow-y-auto')}
+    >
+      {children}
+    </div>
+  );
+};
 
 const LinkOr: FC<{ url?: string; label: string }> = ({ url, label }) =>
   safeUrl(url) ? <ExtLink href={safeUrl(url)}>{label}</ExtLink> : <span className="text-textItemBlur">{label}: —</span>;
@@ -50,9 +112,13 @@ const CardMenu: FC<{ c: MediaCard; onOpen: (id: string) => void; onMove: (c: Med
   onMove,
 }) => {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ right: number; top?: number; bottom?: number }>({ right: 0 });
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    const scrolled = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
     const close = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -61,7 +127,9 @@ const CardMenu: FC<{ c: MediaCard; onOpen: (id: string) => void; onMove: (c: Med
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
+    window.addEventListener('scroll', scrolled, true);
     return () => {
+      window.removeEventListener('scroll', scrolled, true);
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', esc);
     };
@@ -75,6 +143,13 @@ const CardMenu: FC<{ c: MediaCard; onOpen: (id: string) => void; onMove: (c: Med
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          const right = window.innerWidth - r.right;
+          setPos(
+            window.innerHeight - r.bottom < 280
+              ? { right, bottom: window.innerHeight - r.top + 4 }
+              : { right, top: r.bottom + 4 }
+          );
           setOpen((v) => !v);
         }}
         className="bg-newBgColor text-textItemBlur hover:text-btnPrimary rounded-[5px] text-[12px] leading-none px-[7px] py-[4px]"
@@ -85,7 +160,8 @@ const CardMenu: FC<{ c: MediaCard; onOpen: (id: string) => void; onMove: (c: Med
         <div
           role="menu"
           onClick={(e) => e.stopPropagation()}
-          className="absolute end-0 top-[26px] z-[20] min-w-[200px] bg-newBgColorInner border border-newBgLineColor rounded-[8px] shadow-lg py-[4px] text-[12.5px]"
+          style={pos}
+          className="fixed z-[200] max-h-[270px] overflow-y-auto min-w-[200px] bg-newBgColorInner border border-newBgLineColor rounded-[8px] shadow-lg py-[4px] text-[12.5px]"
         >
           <button
             type="button"
@@ -124,9 +200,10 @@ const Card: FC<{
   c: MediaCard;
   board: Board;
   compact: boolean;
+  alt: boolean;
   onOpen: (id: string) => void;
   onMove: (c: MediaCard, status: string) => void;
-}> = ({ c, board, compact, onOpen, onMove }) => {
+}> = ({ c, board, compact, alt, onOpen, onMove }) => {
   const ref = useRef<HTMLElement>(null);
   const [{ dragging }, drag] = useDrag(
     () => ({
@@ -143,6 +220,7 @@ const Card: FC<{
   const canAdv = SIDX[c.status] < STATUSES.length - 1 && c.status !== 'cho-duyet';
   const subs = board.subChannelsOf(c);
   const reds = a.filter((x) => x[0] === 'red').length;
+  const next = nextStep(board, c);
   return (
     <article
       ref={ref}
@@ -155,8 +233,10 @@ const Card: FC<{
         if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(c.id);
       }}
       className={clsx(
-        'relative bg-newBgColorInner border border-newBgLineColor rounded-[8px] px-[11px] cursor-pointer flex flex-col text-[13px] hover:border-btnPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-btnPrimary transition-colors',
+        'relative border border-newBgLineColor rounded-[8px] px-[11px] cursor-pointer flex flex-col text-[13px] hover:border-btnPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-btnPrimary transition-colors',
         compact ? 'py-[7px] gap-[4px]' : 'py-[10px] gap-[6px]',
+        // so le kiểu bàn cờ để phân biệt các thẻ cạnh nhau
+        alt ? 'bg-[color-mix(in_srgb,var(--new-btn-primary)_14%,var(--new-bgColorInner))]' : 'bg-newBgColorInner',
         sev === 'red' && 'border-s-[4px] border-s-[#FF5A52]',
         sev === 'amber' && 'border-s-[4px] border-s-[#E8A33D]',
         dragging && 'opacity-40'
@@ -191,12 +271,10 @@ const Card: FC<{
           )}
         >
           {c.format === 'dai' ? 'Dài' : 'Ngắn'}
-          {c.duration ? ' · ' + c.duration + '′' : ''}
         </span>
         {compact ? (
           <>
             <span>{c.assignee || '—'}</span>
-            <span className="font-mono text-[11.5px]">Phát {fmt(c.publishDate)}</span>
             {a.length > 0 && (
               <span
                 title={a.map((x) => x[1]).join('\n')}
@@ -215,6 +293,11 @@ const Card: FC<{
             {c.subseries ? ' › ' + c.subseries : ''}
           </span>
         )}
+      </div>
+      <div className="grid grid-cols-3 gap-[6px] border-y border-newBgLineColor py-[4px]">
+        <Stat label="Độ dài" value={c.duration ? c.duration + ' phút' : ''} />
+        {next ? <Stat label={next.label} value={next.date ? fmt(next.date) : ''} /> : <span />}
+        <Stat label="Dự phát" value={c.publishDate ? fmt(c.publishDate) : ''} />
       </div>
       {!compact && (
         <>
@@ -357,6 +440,7 @@ const QuickAdd: FC<{
 };
 
 const Column: FC<{
+  index: number;
   status: Status;
   items: MediaCard[];
   hidden: number;
@@ -370,7 +454,7 @@ const Column: FC<{
   onMove: (c: MediaCard, status: string) => void;
   onAdd: (preset: Partial<MediaCard>) => Promise<QuickAddResult>;
   onFull: (preset: Partial<MediaCard>) => void;
-}> = ({ status, items, hidden, empty, board, compact, collapsed, preset, onToggle, onOpen, onMove, onAdd, onFull }) => {
+}> = ({ index, status, items, hidden, empty, board, compact, collapsed, preset, onToggle, onOpen, onMove, onAdd, onFull }) => {
   const ref = useRef<HTMLElement>(null);
   const [adding, setAdding] = useState(false);
   const [{ over, blocked }, drop] = useDrop(
@@ -434,6 +518,7 @@ const Column: FC<{
         <h2 className="m-0 text-[12.5px] font-[700] uppercase tracking-[.04em] truncate">{status.name}</h2>
         <span className="font-mono text-[12px] text-textItemBlur shrink-0">
           {items.length}
+          {status.id === 'dang-dung' ? ` (tối đa ${MAX_EDITING}${board.config.limitScope === 'team' ? '' : '/người'})` : ''}
           {hidden ? ' (+' + hidden + ' lưu trữ)' : ''}
         </span>
         {reds > 0 && (
@@ -480,7 +565,19 @@ const Column: FC<{
           </button>
         )}
         {items.length ? (
-          items.map((c) => <Card key={c.id} c={c} board={board} compact={compact} onOpen={onOpen} onMove={onMove} />)
+          <CardList>
+            {items.map((c, i) => (
+              <Card
+                key={c.id}
+                c={c}
+                board={board}
+                compact={compact}
+                alt={(index + i) % 2 === 1}
+                onOpen={onOpen}
+                onMove={onMove}
+              />
+            ))}
+          </CardList>
         ) : (
           <div className="text-[12px] text-textItemBlur py-[12px] px-[6px] text-center">{empty}</div>
         )}
@@ -517,7 +614,7 @@ export const KanbanView: FC<{
   const t = today();
   const sorted = [...list].sort(
     (x, y) =>
-      (x.publishDate || x.editEnd || x.shootDate || '9999').localeCompare(y.publishDate || y.editEnd || y.shootDate || '9999') ||
+      (x.publishDate || '').localeCompare(y.publishDate || '') ||
       codeSort(x, y)
   );
 
@@ -543,7 +640,7 @@ export const KanbanView: FC<{
     const mine = prefs.group === 'none' ? sorted : sorted.filter((c) => laneOf(c) === lane);
     return (
       <div className="flex gap-[12px] min-w-min">
-        {STATUSES.map((s) => {
+        {STATUSES.map((s, index) => {
           let items = mine.filter((c) => (c.status || 'kich-ban') === s.id);
           let hidden = 0;
           if (s.id === 'da-phat') {
@@ -559,6 +656,7 @@ export const KanbanView: FC<{
           return (
             <Column
               key={s.id}
+              index={index}
               status={s}
               items={items}
               hidden={hidden}

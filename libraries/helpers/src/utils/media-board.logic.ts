@@ -86,7 +86,7 @@ export const STATUSES: { id: StatusId; name: string; hint: string; color: string
   { id: 'kich-ban', name: 'Kịch bản', hint: 'Có ý tưởng, đang viết/duyệt kịch bản', color: 'var(--new-textItemBlur)' },
   { id: 'cho-quay', name: 'Chờ quay', hint: 'Có kịch bản và ngày quay', color: 'var(--new-textItemBlur)' },
   { id: 'da-quay', name: 'Đã quay · chờ dựng', hint: 'Được quay để dành · xếp lịch dựng trước hạn dựng xong', color: '#E8A33D' },
-  { id: 'dang-dung', name: 'Đang dựng', hint: 'Video dài: tối đa 2 video/buổi/người', color: 'var(--new-btn-primary)' },
+  { id: 'dang-dung', name: 'Đang dựng', hint: 'Tối đa 2 video cùng lúc/người', color: 'var(--new-btn-primary)' },
   { id: 'cho-duyet', name: 'Chờ duyệt', hint: 'Có link Edited; người duyệt xử lý trong 24 giờ', color: 'var(--new-btn-primary)' },
   { id: 'len-lich', name: 'Lên lịch phát', hint: 'Đã duyệt, có ngày phát hành', color: '#2FB37A' },
   { id: 'da-phat', name: 'Đã phát hành', hint: '14 ngày gần nhất · xem đủ ở Danh sách tập', color: '#2FB37A' },
@@ -104,6 +104,7 @@ export const DEFAULT_GOALS = [
   'Nhận diện thương hiệu',
 ];
 export const LONG_MIN = 5; // trên 5 phút là video dài
+export const MAX_EDITING = 2; // cột "Đang dựng": tối đa 2 video cùng lúc/người dựng
 export const COMMON_CHANNELS = ['Facebook Reels', 'YouTube Shorts', 'TikTok', 'Instagram Reels', 'Zalo Video'];
 export const DEFAULT_CONFIG: MediaConfig = {
   streams: [],
@@ -270,6 +271,19 @@ export function createBoard(cards: MediaCard[], config: MediaConfig) {
     return '';
   }
 
+  // Chỉ gọi khi thẻ MỚI vào "Đang dựng" — thẻ đang ở sẵn trong cột vẫn sửa được.
+  function checkEditing(c: Partial<MediaCard>) {
+    const team = config.limitScope === 'team';
+    const same = cards.filter(
+      (x) => x.status === 'dang-dung' && x.id !== c.id && (team || (x.assignee || '') === (c.assignee || ''))
+    );
+    if (same.length < MAX_EDITING) return '';
+    const who = team ? 'Cả team' : c.assignee || 'Người chưa gán';
+    return `${who} đang dựng ${same.length} video (${same
+      .map((x) => '“' + (x.episode ? x.episode + ' ' : '') + x.title + '”')
+      .join(', ')}). Cột “Đang dựng” tối đa ${MAX_EDITING} video — chuyển bớt sang bước sau trước.`;
+  }
+
   function alertsFor(c: MediaCard): Alert[] {
     const t = today(),
       out: Alert[] = [],
@@ -402,6 +416,7 @@ export function createBoard(cards: MediaCard[], config: MediaConfig) {
     deadlines,
     longEditsOn,
     checkCapacity,
+    checkEditing,
     alertsFor,
     streamHealth,
     peopleList,
@@ -520,6 +535,10 @@ export function prepareCardSave(
   if (stage) return { error: stage };
   const cap = board.checkCapacity({ ...x, id: id as string });
   if (cap) return { error: cap };
+  if (x.status === 'dang-dung' && base?.status !== 'dang-dung') {
+    const full = board.checkEditing({ ...x, id: id as string });
+    if (full) return { error: full };
+  }
   const stageAt = { ...(base?.stageAt || {}) };
   if (!base || base.status !== x.status) stageAt[x.status as string] = now;
   const body: Partial<MediaCard> = { ...x, stageAt, updatedAt: now };
@@ -539,8 +558,10 @@ export function prepareMove(board: Board, c: MediaCard, status: string, now = no
   const forward = SIDX[status] > SIDX[c.status];
   const msg = forward ? checkStage(c, status) : '';
   if (msg) return { error: msg };
+  if (forward && status !== 'da-phat' && !c.publishDate)
+    return { error: 'Cần điền ngày dự kiến phát hành trước khi chuyển cột.' };
   if (status === 'dang-dung') {
-    const cap = board.checkCapacity(c);
+    const cap = board.checkCapacity(c) || (c.status !== 'dang-dung' ? board.checkEditing(c) : '');
     if (cap) return { error: cap };
   }
   const patch: Partial<MediaCard> = { status, updatedAt: now, stageAt: { ...(c.stageAt || {}), [status]: now } };
@@ -676,7 +697,7 @@ export function rulesText(config: MediaConfig) {
   const max = config.maxLongPerSlot || 2;
   return `Quy tắc: video dài là video trên ${LONG_MIN} phút; mỗi ${
     config.limitScope === 'team' ? 'team' : 'người dựng'
-  } hoàn thành tối đa ${max} video dài/buổi (${max * 2}/ngày); lịch tính ngược từ ngày phát: dựng xong trước ${
+  } hoàn thành tối đa ${max} video dài/buổi (${max * 2}/ngày) và để tối đa ${MAX_EDITING} video ở cột “Đang dựng”; lịch tính ngược từ ngày phát: dựng xong trước ${
     config.editLeadDays ?? 2
   } ngày, quay trước ${config.shootLeadDays ?? 4} ngày; được quay để dành, chỉ nhắc xếp lịch dựng khi còn ${
     config.scheduleWarnDays ?? 3
