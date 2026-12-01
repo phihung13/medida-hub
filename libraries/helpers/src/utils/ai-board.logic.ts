@@ -1,0 +1,173 @@
+// ============================================================================
+//  Bảng dự án team AI (/ai-board) — logic THUẦN, dùng chung cho giao diện,
+//  backend và công cụ MCP.
+// ============================================================================
+
+export interface AiStage {
+  id: string;
+  name: string;
+  color: string;
+  limited?: boolean; // cột bị giới hạn số dự án chạy cùng lúc
+  done?: boolean; // cột kết thúc: không tính trễ hạn
+}
+
+export interface AiConfig {
+  stages: AiStage[];
+  limit: number;
+  limitScope: 'nguoi' | 'team';
+}
+
+export interface AiProject {
+  id: string;
+  status: string;
+  name: string;
+  domain?: string;
+  pic?: string;
+  value?: string;
+  durationWeeks?: string;
+  requiredDate?: string; // YYYY-MM-DD
+  notes?: string;
+  commentCount?: number;
+  lastComment?: { author: string; content: string } | null;
+}
+
+export interface AiComment {
+  id: string;
+  userId: string | null;
+  author: string;
+  content: string;
+  createdAt: string;
+}
+
+export const PROJECT_FIELDS = [
+  'name',
+  'domain',
+  'pic',
+  'value',
+  'durationWeeks',
+  'requiredDate',
+  'notes',
+] as const;
+
+export const STAGE_COLORS = ['#8B93A1', '#1E6FD9', '#E8A33D', '#8B5CF6', '#2FB37A', '#FF5A52'];
+
+export const DEFAULT_AI_CONFIG: AiConfig = {
+  limit: 2,
+  limitScope: 'nguoi',
+  stages: [
+    { id: 'waiting', name: 'Waiting', color: '#8B93A1' },
+    { id: 'in-progress', name: 'In progress', color: '#1E6FD9', limited: true },
+    { id: 'testing', name: 'Testing', color: '#E8A33D' },
+    { id: 'hand-over', name: 'Hand-over', color: '#8B5CF6' },
+    { id: 'completed', name: 'Completed', color: '#2FB37A', done: true },
+    { id: 'paused', name: 'Paused', color: '#FF5A52' },
+  ],
+};
+
+export const sanitizeAiConfig = (input: any): AiConfig => {
+  const seen: Record<string, boolean> = {};
+  const stages: AiStage[] = [];
+  for (const s of Array.isArray(input?.stages) ? input.stages : []) {
+    const id = String(s?.id || '').trim().slice(0, 60);
+    const name = String(s?.name || '').trim().slice(0, 60);
+    if (!id || !name || seen[id]) continue;
+    seen[id] = true;
+    stages.push({
+      id,
+      name,
+      color: /^#[0-9a-fA-F]{6}$/.test(s?.color) ? s.color : STAGE_COLORS[0],
+      ...(s?.limited ? { limited: true } : {}),
+      ...(s?.done ? { done: true } : {}),
+    });
+  }
+  const limit = Math.floor(Number(input?.limit));
+  return {
+    stages: stages.length ? stages : DEFAULT_AI_CONFIG.stages,
+    limit: limit >= 1 && limit <= 99 ? limit : DEFAULT_AI_CONFIG.limit,
+    limitScope: input?.limitScope === 'team' ? 'team' : 'nguoi',
+  };
+};
+
+export const mergeAiConfig = (saved: any): AiConfig =>
+  sanitizeAiConfig({ ...DEFAULT_AI_CONFIG, ...(saved || {}) });
+
+const picKey = (p?: string) => (p || '').trim().toLowerCase();
+
+// Trả về câu báo lỗi nếu `next` KHÔNG được vào cột giới hạn; '' = được.
+// Dự án đang ở sẵn trong cột (cùng người) vẫn sửa được dù cột đang vượt.
+export const checkAiLimit = (
+  config: AiConfig,
+  projects: AiProject[],
+  base: AiProject | null,
+  next: Partial<AiProject>
+) => {
+  const stage = config.stages.find((s) => s.id === next.status);
+  if (!stage?.limited) return '';
+  const team = config.limitScope === 'team';
+  if (base && base.status === next.status && (team || picKey(base.pic) === picKey(next.pic))) return '';
+  const same = projects.filter(
+    (p) => p.status === stage.id && p.id !== base?.id && (team || picKey(p.pic) === picKey(next.pic))
+  );
+  if (same.length < config.limit) return '';
+  const who = team ? 'Cả team' : next.pic || 'Người chưa gán';
+  return `${who} đang có ${same.length} dự án ở “${stage.name}” (${same
+    .map((p) => p.name)
+    .join(', ')}). Giới hạn ${config.limit} dự án chạy cùng lúc — chuyển bớt sang cột khác trước.`;
+};
+
+// Dữ liệu ban đầu từ sheet "AI Project tracking" (cột tuần 27/11/2026; tuần đó
+// để trống thì lấy trạng thái gần nhất, việc đang làm dở coi là Paused).
+// [tên, domain, PIC, cột, hạn]
+const SEED: [string, string, string, string, string?][] = [
+  ['School data hub', 'hub.', 'hung.nguyen', 'waiting'],
+  ['Viet Anh Class', 'class. / https://coach.major.vn/', 'hung.nguyen', 'in-progress', '2026-09-30'],
+  ['Personal tutor', 'tutor.', 'hung.nguyen', 'in-progress', '2026-09-30'],
+  ['Paperclip', 'paperclip', 'hung.nguyen', 'in-progress'],
+  ['Hermes Agent OS', '', 'hung.nguyen', 'paused'],
+  ['English Test', '/test-tieng-anh', 'hung.nguyen', 'testing'],
+  ['Bé Vui', 'bevui.truongvietanh.com', 'hung.nguyen', 'testing'],
+  ['Hệ thống sinh học liệu cho giáo viên', 'https://day.truongvietanh.com/', 'son.pham', 'in-progress'],
+  ['Duyệt chi Việt Anh', 'chi.', 'toan.nguyencong', 'completed'],
+  ['Major OS', 'os.', 'hung.nguyen', 'waiting'],
+  ['Dashboard HQ > Unit', '', 'hung.nguyen', 'paused', '2026-09-30'],
+  ['P&L Tự động', '', 'hung.nguyen', 'in-progress'],
+  ['Chatbot an toàn cho học sinh', 'os.', '', 'waiting'],
+  ['11 workflow kế toán', '', 'toan.nguyencong', 'hand-over'],
+  ['Moodle LMS', 'hoc.', 'son.pham', 'in-progress'],
+  ['Sổ tay lãnh đạo', 'leadership.', 'hung.nguyen', 'paused', '2026-09-30'],
+  ['Fitness', 'fitness.', 'van.le', 'completed', '2026-09-30'],
+  ['Chuyển đổi AMIS Schoolfeast', '', 'toan.nguyencong', 'completed'],
+  ['Chatbot cho staff', 'staffbot.vietanh.org', 'son.pham', 'paused'],
+  ['Zalo chatbot', '', 'son.pham', 'completed'],
+  ['Bản đồ khôn lớn', '', 'son.pham', 'paused'],
+  ['huongnghiep.bandohoctap.com', 'huongnghiep.bandohoctap.com', 'son.pham', 'paused'],
+  ['Webform chấp thuận sử dụng hình ảnh', 'consent.truongvietanh.com', 'son.pham', 'completed'],
+  ['App tính lương tự động', 'luong.', 'son.pham', 'paused'],
+  ['Tool Việt hoá sách', 'https://tbpvqt2dfao7xfl4yvuuhvhn.82.197.68.50.sslip.io', 'son.pham', 'completed'],
+  ['Obsidian Preschool', '', '', 'waiting'],
+  ['Bản đồ học tập', '', '', 'paused'],
+  ['App schoolfeast', '', 'van.le', 'waiting'],
+  ['App schoolbus', '', '', 'waiting'],
+  ['wigs.major.vn', 'wigs.major.vn', 'duong', 'paused'],
+  ['Research agent', '', '', 'waiting'],
+  ['Referral Star', '', '', 'waiting'],
+  ['Sống khoẻ', '', '', 'waiting'],
+  ['Media hub', 'hub.vietanh.org', 'hung.nguyen', 'paused'],
+  ['Thật hay Buff (check react, share Facebook)', '', 'hung.nguyen', 'completed'],
+];
+
+// Hai ô "Giá trị" / "Duration" hiếm hoi có dữ liệu trong sheet.
+const SEED_EXTRA: Record<string, Partial<AiProject>> = {
+  'Hệ thống sinh học liệu cho giáo viên': { value: '12 khối x 40 tiết x 30 tuần' },
+  'Duyệt chi Việt Anh': { durationWeeks: '3' },
+};
+
+export const seedProjects = () =>
+  SEED.map(([name, domain, pic, status, requiredDate]) => ({
+    name,
+    domain,
+    pic,
+    status,
+    requiredDate: requiredDate || '',
+    ...(SEED_EXTRA[name] || {}),
+  }));

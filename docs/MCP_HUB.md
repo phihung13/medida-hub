@@ -235,6 +235,17 @@ Luồng gợi ý cho agent lập kế hoạch tuần:
 6. Người duyệt (hoặc khoá `dang`) gọi `media_board_duyet`.
 
 
+### 4.8 Bảng dự án team AI
+
+Trang `/ai-board` (menu **AI Team**). Các cột giai đoạn sửa được trong "Cài đặt cột"; cột có "Áp giới hạn" chỉ nhận tối đa N dự án cùng lúc (mặc định 2, tính mỗi người, đổi được sang cả team). Dự án đã vượt sẵn vẫn sửa được, chỉ không đưa thêm vào. MCP đi qua cùng luật.
+
+| Công cụ | Quyền | Việc |
+|---|---|---|
+| `ai_board_xem` | doc | Cột, giới hạn, danh sách dự án; truyền `id` để đọc bình luận |
+| `ai_board_luu_du_an` | nhap | Thêm / sửa dự án, chuyển cột bằng `status` |
+| `ai_board_binh_luan` | nhap | Thêm bình luận vào dự án |
+| `ai_board_xoa_du_an` | dang | Xoá hẳn dự án và bình luận |
+
 ## 4b. Công cụ bổ sung: ảnh, chân bài, hashtag, kênh, viral, tự động hoá, Zalo (15/10/2026)
 
 Quy ước thêm:

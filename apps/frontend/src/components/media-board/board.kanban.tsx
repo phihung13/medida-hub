@@ -71,7 +71,7 @@ const Stat: FC<{ label: string; value: string }> = ({ label, value }) => (
 );
 
 // Danh sách thẻ của cột: cao đúng bằng 3 thẻ đầu, nhiều hơn thì cuộn.
-const CardList: FC<{ children: ReactNode }> = ({ children }) => {
+export const CardList: FC<{ children: ReactNode }> = ({ children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [max, setMax] = useState<number>();
   useLayoutEffect(() => {

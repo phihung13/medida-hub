@@ -45,6 +45,8 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
   mediaVideos         MediaVideo[]
   mediaBoardConfig    MediaBoardConfig?
+  aiProjects          AiProject[]
+  aiBoardConfig       AiBoardConfig?
 
   @@index([apiKey])
   @@index([streakSince])
@@ -868,6 +870,40 @@ model MediaVideo {
 // (limitScope, maxLongPerSlot, scheduleWarnDays, maxBacklogPerPerson,
 // reviewHours, editLeadDays, shootLeadDays).
 model MediaBoardConfig {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  data           Json
+  updatedAt      DateTime     @updatedAt
+}
+
+// Bảng dự án team AI (/ai-board). Trường dự án nằm trong `data`.
+model AiProject {
+  id             String             @id @default(uuid())
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  organizationId String
+  status         String
+  data           Json
+  comments       AiProjectComment[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([organizationId])
+}
+
+model AiProjectComment {
+  id             String    @id @default(uuid())
+  organizationId String
+  project        AiProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId      String
+  userId         String?
+  author         String
+  content        String
+  createdAt      DateTime  @default(now())
+
+  @@index([projectId])
+}
+
+model AiBoardConfig {
   organizationId String       @id
   organization   Organization @relation(fields: [organizationId], references: [id])
   data           Json

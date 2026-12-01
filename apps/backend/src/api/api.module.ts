@@ -33,6 +33,7 @@ import { ViralGroupsController } from '@gitroom/backend/api/routes/viral-groups.
 import { AutopostController } from '@gitroom/backend/api/routes/autopost.controller';
 import { SetsController } from '@gitroom/backend/api/routes/sets.controller';
 import { MediaBoardController } from '@gitroom/backend/api/routes/media-board.controller';
+import { AiBoardController } from '@gitroom/backend/api/routes/ai-board.controller';
 import { ThirdPartyController } from '@gitroom/backend/api/routes/third-party.controller';
 import { MonitorController } from '@gitroom/backend/api/routes/monitor.controller';
 import { NoAuthIntegrationsController } from '@gitroom/backend/api/routes/no.auth.integrations.controller';
@@ -73,6 +74,7 @@ const authenticatedController = [
   AutopostController,
   SetsController,
   MediaBoardController,
+  AiBoardController,
   ThirdPartyController,
   OAuthAppController,
   ApprovedAppsController,
