@@ -6,7 +6,6 @@ import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.provider';
 import {
   Board,
-  MAX_EDITING,
   MediaCard,
   SIDX,
   STATUSES,
@@ -518,7 +517,6 @@ const Column: FC<{
         <h2 className="m-0 text-[12.5px] font-[700] uppercase tracking-[.04em] truncate">{status.name}</h2>
         <span className="font-mono text-[12px] text-textItemBlur shrink-0">
           {items.length}
-          {status.id === 'dang-dung' ? ` (tối đa ${MAX_EDITING}${board.config.limitScope === 'team' ? '' : '/người'})` : ''}
           {hidden ? ' (+' + hidden + ' lưu trữ)' : ''}
         </span>
         {reds > 0 && (
