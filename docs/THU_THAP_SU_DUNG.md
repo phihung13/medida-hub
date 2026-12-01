@@ -112,6 +112,17 @@ Khi lên lịch / đăng / lưu nháp **bị chặn**, Hub gửi `loai = loi` v�
 
 AI lỗi thì gửi `loai = loi`, `ma_loi` = `HTTP_<mã>` / `HET_THOI_GIAN` / `LOI_MANG`.
 
+### Dự án team AI
+
+| Khoá | Khi nào |
+|---|---|
+| `du-an-ai.tao` | Thêm dự án |
+| `du-an-ai.sua` | Lưu sửa dự án |
+| `du-an-ai.xoa` | Xoá dự án |
+| `du-an-ai.chuyen-cot` | Kéo thẻ sang giai đoạn khác |
+| `du-an-ai.binh-luan` | Gửi bình luận |
+| `du-an-ai.cai-dat` | Lưu cài đặt cột / giới hạn |
+
 ### Zalo
 
 | Khoá | Khi nào | `them` |

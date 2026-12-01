@@ -13,6 +13,7 @@ import { HubZaloAdminTools } from '@gitroom/nestjs-libraries/chat/hub/hub.zalo.a
 import { HubShareTools } from '@gitroom/nestjs-libraries/chat/hub/hub.share.tools';
 import { HubReportTools } from '@gitroom/nestjs-libraries/chat/hub/hub.report.tools';
 import { HubMediaBoardTools } from '@gitroom/nestjs-libraries/chat/hub/hub.media-board.tools';
+import { HubAiBoardTools } from '@gitroom/nestjs-libraries/chat/hub/hub.ai-board.tools';
 import { HubToolMap } from '@gitroom/nestjs-libraries/chat/hub/hub.tool.helpers';
 
 export const hubToolGroups = [
@@ -30,6 +31,7 @@ export const hubToolGroups = [
   HubShareTools,
   HubReportTools,
   HubMediaBoardTools,
+  HubAiBoardTools,
 ];
 
 // Gộp mọi nhóm công cụ Hub cho máy chủ MCP (start.mcp.ts). Không nạp vào
@@ -50,7 +52,8 @@ export class HubToolsService {
     private _zaloAdmin: HubZaloAdminTools,
     private _share: HubShareTools,
     private _report: HubReportTools,
-    private _mediaBoard: HubMediaBoardTools
+    private _mediaBoard: HubMediaBoardTools,
+    private _aiBoard: HubAiBoardTools
   ) {}
 
   tools(): HubToolMap {
@@ -69,6 +72,7 @@ export class HubToolsService {
       ...this._share.tools(),
       ...this._report.tools(),
       ...this._mediaBoard.tools(),
+      ...this._aiBoard.tools(),
     };
   }
 }

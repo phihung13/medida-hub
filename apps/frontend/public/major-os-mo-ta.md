@@ -258,6 +258,12 @@ Không cần `tu`/`den`, không phân trang. Mỗi phần tử có các trườn
 | `ai.viet-caption` | AI viết caption từ ảnh | `so_anh`, `co_ngu_canh` |
 | `ai.tao-anh` | AI tạo ảnh | |
 | `ai.tao-video` | AI tạo video | `loai`, `khung` |
+| `du-an-ai.tao` | Thêm dự án trên bảng team AI | |
+| `du-an-ai.sua` | Sửa dự án AI | |
+| `du-an-ai.xoa` | Xoá dự án AI | |
+| `du-an-ai.chuyen-cot` | Chuyển dự án AI sang giai đoạn khác | |
+| `du-an-ai.binh-luan` | Bình luận vào dự án AI | |
+| `du-an-ai.cai-dat` | Lưu cài đặt cột bảng AI | |
 | `zalo.mo-bai` | Mở bài lấy từ nhóm Zalo sang trình soạn | `da_day` |
 | `zalo.xoa-bai` | Xoá thẻ bài Zalo | |
 | `zalo.chot-ngay` | Chốt ngay đợt gom ảnh Zalo | |
