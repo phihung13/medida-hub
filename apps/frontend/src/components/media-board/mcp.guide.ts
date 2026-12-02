@@ -38,7 +38,10 @@ export interface McpTopic {
   prompts: string[];
   tools: [string, McpLevel, string][];
   rules: string;
+  levelHints?: Partial<Record<McpLevel, string>>; // giải thích mức quyền riêng cho bảng này
 }
+
+export const levelHint = (t: McpTopic, l: McpLevel) => t.levelHints?.[l] || MCP_LEVELS[l].hint;
 
 export interface ClientGuide {
   id: string;
@@ -227,7 +230,7 @@ export function buildMcpGuide(opts: {
   const { endpoint, key, keyName, level, boardUrl, date } = opts;
   const t = opts.topic || MEDIA_TOPIC;
   const k = key || KEY_PLACEHOLDER;
-  const lv = level ? MCP_LEVELS[level] : null;
+  const lv = level ? { label: MCP_LEVELS[level].label, hint: levelHint(t, level) } : null;
   const out: string[] = [];
   out.push(`# Kết nối agent AI với ${t.boardName} (MCP)`);
   out.push('');
@@ -342,4 +345,9 @@ export const AI_TOPIC: McpTopic = {
   ],
   rules:
     'Dự án được gọi bằng id (lấy từ ai_board_xem). Cột đánh dấu giới hạn chỉ nhận thêm dự án khi người phụ trách (hoặc cả team, theo Cài đặt cột) chưa chạm giới hạn. Muốn thêm/sửa cột hoặc đổi giới hạn thì làm trên trang (Cài đặt cột).',
+  levelHints: {
+    doc: 'Agent xem bảng: các cột, giới hạn, danh sách dự án và bình luận. Không sửa gì.',
+    nhap: 'Thêm: thêm/sửa dự án, chuyển giai đoạn, ghi bình luận — vẫn bị chặn khi cột giới hạn đã đầy. Không xoá được dự án.',
+    dang: 'Toàn quyền: thêm xoá dự án. Khoá dùng cho CẢ Hub nên agent cũng đăng bài / gửi Zalo được.',
+  },
 };

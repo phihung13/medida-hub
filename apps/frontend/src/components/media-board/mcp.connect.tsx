@@ -16,13 +16,14 @@ import {
   McpTopic,
   TEST_EXPECT,
   buildMcpGuide,
+  levelHint,
   mcpClients,
   testCommands,
 } from '@gitroom/frontend/components/media-board/mcp.guide';
 import { Field, Sheet, btnCls, inputCls } from '@gitroom/frontend/components/media-board/ui';
 
 // ============================================================================
-//  "Kết nối agent AI (MCP)" — khung kín đáo trong Bảng sản xuất: tạo khoá MCP
+//  "Kết nối agent AI (MCP)" — khung kín đáo trong từng bảng (Media, Team AI…): tạo khoá MCP
 //  (dùng chung API /mcp-keys của Cài đặt, chỉ quản trị viên tổ chức), chọn
 //  ứng dụng để lấy cấu hình điền sẵn khoá, lệnh kiểm tra, câu lệnh mẫu, và
 //  chép / tải file hướng dẫn trọn bộ (có khoá) — kiểu nút Connect của Supabase.
@@ -220,7 +221,7 @@ export const McpConnectSheet: FC<{ onClose: () => void; topic?: McpTopic; boardP
                   </button>
                 </div>
                 <div className={clsx('text-[12px] leading-[1.6]', level === 'dang' ? 'text-[#FF5A52]' : 'text-textItemBlur')}>
-                  {MCP_LEVELS[level].hint} Khoá dùng cho cả Hub, không riêng Bảng sản xuất — chọn mức vừa đủ, nên bắt đầu bằng “Tạo nháp”.
+                  {levelHint(topic, level)} Khoá dùng cho cả Hub, không riêng {topic.boardName} — chọn mức vừa đủ, nên bắt đầu bằng “Tạo nháp”.
                 </div>
               </div>
             ) : (
