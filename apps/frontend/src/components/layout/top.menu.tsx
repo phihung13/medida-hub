@@ -107,7 +107,7 @@ export const useMenuItem = () => {
     {
       // Bảng Kanban: khung bảng + hàng tiêu đề cột + thẻ xếp dưới mỗi cột.
       // Nhãn ngắn để vừa 1 dòng ô menu (54px); tên đầy đủ nằm trên trang.
-      name: t('media_board', 'Production'),
+      name: t('media_board', 'Media Team'),
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"

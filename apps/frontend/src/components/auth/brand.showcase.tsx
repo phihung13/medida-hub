@@ -1,7 +1,7 @@
 'use client';
 
 import { FC, useEffect, useState } from 'react';
-import { Anton } from 'next/font/google';
+import { anton } from '@gitroom/frontend/fonts';
 
 // ============================================================================
 //  Brand showcase — panel intro màn đăng nhập (register: brand).
@@ -10,13 +10,8 @@ import { Anton } from 'next/font/google';
 //  Toàn bộ chuyển động là CSS thuần (không lib) + tôn trọng reduced-motion.
 // ============================================================================
 
-// Display type: Anton — condensed poster grotesque, CÓ subset vietnamese
-// (dấu tiếng Việt đầy đủ). Chữ phụ vẫn dùng Plus Jakarta Sans của app.
-const anton = Anton({
-  weight: '400',
-  subsets: ['vietnamese', 'latin'],
-  display: 'swap',
-});
+// Display type: Anton — condensed poster grotesque, bản đầy đủ lưu trong repo
+// (@gitroom/frontend/fonts, đủ dấu tiếng Việt). Chữ phụ vẫn dùng Plus Jakarta Sans của app.
 
 // Đồng hồ TP.HCM chạy thật — render sau mount để không lệch SSR/client.
 const LiveClock: FC = () => {
