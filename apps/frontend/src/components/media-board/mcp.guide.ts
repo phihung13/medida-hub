@@ -27,6 +27,19 @@ export const MCP_LEVELS: Record<McpLevel, { label: string; hint: string }> = {
 export const KEY_PLACEHOLDER = '<DÁN_KHOÁ_hub_mcp_…_VÀO_ĐÂY>';
 const SERVER = 'media-hub';
 
+// Mỗi bảng (Media, Team AI…) khai một "chủ đề": chữ hiển thị, câu lệnh mẫu, danh sách công cụ.
+export interface McpTopic {
+  server: string;
+  prefix: string;
+  boardName: string;
+  agentName: string;
+  fileName: string;
+  intro: string;
+  prompts: string[];
+  tools: [string, McpLevel, string][];
+  rules: string;
+}
+
 export interface ClientGuide {
   id: string;
   name: string;
@@ -38,7 +51,7 @@ export interface ClientGuide {
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
-export function mcpClients(endpoint: string, key: string): ClientGuide[] {
+export function mcpClients(endpoint: string, key: string, server: string = SERVER, prefix = 'media_board_'): ClientGuide[] {
   const k = key || KEY_PLACEHOLDER;
   const bearer = `Bearer ${k}`;
   return [
@@ -48,9 +61,9 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
       steps: [
         'Mở terminal (PowerShell trên Windows, Terminal trên macOS).',
         'Chạy lệnh dưới — `--scope user` để dùng được ở mọi thư mục dự án.',
-        'Mở Claude Code, gõ `/mcp`: thấy `media-hub · connected` là xong.',
+        `Mở Claude Code, gõ \`/mcp\`: thấy \`${server} · connected\` là xong.`,
       ],
-      code: `claude mcp add --transport http --scope user ${SERVER} ${endpoint} --header "Authorization: ${bearer}"`,
+      code: `claude mcp add --transport http --scope user ${server} ${endpoint} --header "Authorization: ${bearer}"`,
       lang: 'bash',
     },
     {
@@ -72,12 +85,12 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
       steps: [
         'Cần cài Node.js 18 trở lên (nodejs.org).',
         'Claude Desktop → Settings → Developer → Edit Config (mở claude_desktop_config.json).',
-        'Thêm khối "media-hub" dưới vào "mcpServers" (giữ các server khác nếu có), lưu file.',
-        'Thoát hẳn Claude Desktop rồi mở lại — biểu tượng công cụ sẽ có “media-hub”.',
+        `Thêm khối "${server}" dưới vào "mcpServers" (giữ các server khác nếu có), lưu file.`,
+        `Thoát hẳn Claude Desktop rồi mở lại — biểu tượng công cụ sẽ có “${server}”.`,
       ],
       code: json({
         mcpServers: {
-          [SERVER]: {
+          [server]: {
             command: 'npx',
             // mcp-remote tự thay biến môi trường ${AUTH_HEADER} (tránh lỗi dấu cách trong args trên Windows)
             args: ['-y', 'mcp-remote', endpoint, '--header', 'Authorization:$' + '{AUTH_HEADER}'],
@@ -93,9 +106,9 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
       steps: [
         'Cursor → Settings → MCP → “Add new global MCP server” (mở ~/.cursor/mcp.json).',
         'Dán khối dưới (giữ các server khác nếu có), lưu.',
-        'Thấy chấm xanh cạnh “media-hub” là đã kết nối; dùng trong Agent chat.',
+        `Thấy chấm xanh cạnh “${server}” là đã kết nối; dùng trong Agent chat.`,
       ],
-      code: json({ mcpServers: { [SERVER]: { url: endpoint, headers: { Authorization: bearer } } } }),
+      code: json({ mcpServers: { [server]: { url: endpoint, headers: { Authorization: bearer } } } }),
       lang: 'json',
     },
     {
@@ -103,10 +116,10 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
       name: 'VS Code (Copilot)',
       steps: [
         'Command Palette (Ctrl/Cmd+Shift+P) → “MCP: Open User Configuration” (hoặc tạo .vscode/mcp.json trong dự án).',
-        'Dán khối dưới, lưu, bấm “Start” hiện trên dòng media-hub.',
+        `Dán khối dưới, lưu, bấm “Start” hiện trên dòng ${server}.`,
         'Mở Copilot Chat ở chế độ Agent để dùng công cụ.',
       ],
-      code: json({ servers: { [SERVER]: { type: 'http', url: endpoint, headers: { Authorization: bearer } } } }),
+      code: json({ servers: { [server]: { type: 'http', url: endpoint, headers: { Authorization: bearer } } } }),
       lang: 'json',
     },
     {
@@ -116,7 +129,7 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
         'Windsurf → Settings → Cascade → MCP Servers → “View raw config” (~/.codeium/windsurf/mcp_config.json).',
         'Dán khối dưới, lưu, bấm Refresh.',
       ],
-      code: json({ mcpServers: { [SERVER]: { serverUrl: endpoint, headers: { Authorization: bearer } } } }),
+      code: json({ mcpServers: { [server]: { serverUrl: endpoint, headers: { Authorization: bearer } } } }),
       lang: 'json',
     },
     {
@@ -126,7 +139,7 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
         'Trong workflow có node AI Agent, thêm tool “MCP Client Tool”.',
         'Endpoint: dán địa chỉ dưới. Server Transport: HTTP Streamable.',
         'Authentication: Header Auth → tạo credential với Name = Authorization, Value = Bearer <khoá>.',
-        'Tools to Include: All, hoặc chỉ chọn các công cụ media_board_*.',
+        `Tools to Include: All, hoặc chỉ chọn các công cụ ${prefix}*.`,
       ],
       code: `Endpoint:        ${endpoint}\nServer Transport: HTTP Streamable\nHeader Name:     Authorization\nHeader Value:    ${bearer}`,
       lang: 'text',
@@ -138,7 +151,7 @@ export function mcpClients(endpoint: string, key: string): ClientGuide[] {
         'Hầu hết agent nhận định dạng "mcpServers" chuẩn (Streamable HTTP) như dưới.',
         `Agent không gửi được header: dùng thẳng địa chỉ ${endpoint}/<khoá> (khoá nằm cuối URL).`,
       ],
-      code: json({ mcpServers: { [SERVER]: { type: 'http', url: endpoint, headers: { Authorization: bearer } } } }),
+      code: json({ mcpServers: { [server]: { type: 'http', url: endpoint, headers: { Authorization: bearer } } } }),
       lang: 'json',
     },
   ];
@@ -209,15 +222,17 @@ export function buildMcpGuide(opts: {
   level?: McpLevel;
   boardUrl?: string;
   date?: string;
+  topic?: McpTopic;
 }) {
   const { endpoint, key, keyName, level, boardUrl, date } = opts;
+  const t = opts.topic || MEDIA_TOPIC;
   const k = key || KEY_PLACEHOLDER;
   const lv = level ? MCP_LEVELS[level] : null;
   const out: string[] = [];
-  out.push('# Kết nối agent AI với Bảng sản xuất Media (MCP)');
+  out.push(`# Kết nối agent AI với ${t.boardName} (MCP)`);
   out.push('');
   out.push(
-    `Tạo lúc ${date || new Date().toLocaleString('vi-VN')}. File này giúp Claude, Cursor, VS Code, n8n, Hermes… đọc và thao tác Bảng sản xuất Media${
+    `Tạo lúc ${date || new Date().toLocaleString('vi-VN')}. File này giúp Claude, Cursor, VS Code, n8n, Hermes… đọc và thao tác ${t.boardName}${
       boardUrl ? ` (${boardUrl})` : ''
     } — và cả các phần khác của Hub theo mức quyền của khoá.`
   );
@@ -225,7 +240,7 @@ export function buildMcpGuide(opts: {
   out.push(
     key
       ? '> ⚠️ File có chứa KHOÁ BÍ MẬT. Coi như mật khẩu: không gửi qua chat, Zalo, email, không đưa lên Git. Lộ khoá thì thu hồi ngay ở Hub → Cài đặt → Kết nối agent MCP.'
-      : `> Chưa có khoá: thay mọi chỗ \`${KEY_PLACEHOLDER}\` bằng khoá hub_mcp_… (quản trị viên tạo ở Bảng sản xuất → nút “Kết nối agent”, hoặc Cài đặt → Kết nối agent MCP).`
+      : `> Chưa có khoá: thay mọi chỗ \`${KEY_PLACEHOLDER}\` bằng khoá hub_mcp_… (quản trị viên tạo ở ${t.boardName} → nút “Kết nối agent”, hoặc Cài đặt → Kết nối agent MCP).`
   );
   out.push('');
   out.push('## 0. Thông tin kết nối');
@@ -240,7 +255,7 @@ export function buildMcpGuide(opts: {
   if (lv) out.push(`| Mức quyền | ${lv.label} — ${lv.hint} |`);
   out.push('');
   out.push('## 1. Cắm vào ứng dụng của bạn (chọn một)');
-  for (const c of mcpClients(endpoint, key)) {
+  for (const c of mcpClients(endpoint, key, t.server, t.prefix)) {
     out.push('');
     out.push(`### ${c.name}`);
     out.push('');
@@ -265,17 +280,15 @@ export function buildMcpGuide(opts: {
   out.push('');
   out.push('## 3. Thử ra lệnh cho agent');
   out.push('');
-  SAMPLE_PROMPTS.forEach((p) => out.push(`- ${p}`));
+  t.prompts.forEach((p) => out.push(`- ${p}`));
   out.push('');
-  out.push('## 4. Công cụ của Bảng sản xuất');
+  out.push(`## 4. Công cụ của ${t.boardName}`);
   out.push('');
   out.push('| Công cụ | Quyền tối thiểu | Việc |');
   out.push('|---|---|---|');
-  BOARD_TOOLS.forEach(([n, l, d]) => out.push(`| \`${n}\` | ${MCP_LEVELS[l].label} | ${d} |`));
+  t.tools.forEach(([n, l, d]) => out.push(`| \`${n}\` | ${MCP_LEVELS[l].label} | ${d} |`));
   out.push('');
-  out.push(
-    'Thẻ được gọi bằng id hoặc mã tập. Agent bị kiểm đúng luật như người bấm trên trang: bắt buộc tiêu đề + ngày phát hành, hạn quay/dựng tính ngược từ ngày phát, tối đa N video dài mỗi buổi dựng, điều kiện từng cột, tự chuyển cột khi đủ dữ liệu. Đưa thẻ lần đầu vào “Lên lịch phát”/“Đã phát hành” là bước DUYỆT — cần khoá quyền “Được đăng”.'
-  );
+  out.push(t.rules);
   out.push('');
   out.push(
     'Khoá này dùng được cả các công cụ khác của Hub (lịch đăng hub_*, Zalo zalo_*…) trong phạm vi mức quyền — hỏi agent “liệt kê công cụ của media-hub” để xem đủ.'
@@ -285,9 +298,48 @@ export function buildMcpGuide(opts: {
   out.push('');
   out.push('- **401 / 400 Invalid API Key**: khoá chép thiếu ký tự, có dấu cách thừa, hoặc đã bị thu hồi → tạo khoá mới.');
   out.push('- **Agent báo “Khoá MCP này chỉ có quyền …”**: thao tác cần mức quyền cao hơn → nhờ quản trị viên tạo khoá mức phù hợp.');
-  out.push('- **Không thấy công cụ media_board_***: khởi động lại ứng dụng (Claude Desktop phải thoát hẳn), kiểm tra file cấu hình đúng định dạng JSON.');
+  out.push(`- **Không thấy công cụ ${t.prefix}***: khởi động lại ứng dụng (Claude Desktop phải thoát hẳn), kiểm tra file cấu hình đúng định dạng JSON.`);
   out.push('- **Windows báo không tìm thấy `npx`**: cài Node.js 18+ rồi mở lại ứng dụng.');
   out.push('- **Thu hồi / xem khoá đang dùng**: Hub → Cài đặt → Kết nối agent MCP.');
   out.push('');
   return out.join('\n');
 }
+
+export const MEDIA_TOPIC: McpTopic = {
+  server: SERVER,
+  prefix: 'media_board_',
+  boardName: 'Bảng sản xuất Media',
+  agentName: 'Agent Bảng sản xuất',
+  fileName: 'ket-noi-mcp-media-hub.md',
+  intro:
+    'Cho Claude, Cursor, VS Code, n8n, Hermes… đọc và thao tác Bảng sản xuất (thêm thẻ, xếp lịch dựng, chuyển cột, tạo bản cắt…) bằng lời. Agent bị kiểm đúng các luật như khi bấm trên trang.',
+  prompts: SAMPLE_PROMPTS,
+  tools: BOARD_TOOLS,
+  rules:
+    'Thẻ được gọi bằng id hoặc mã tập. Agent bị kiểm đúng luật như người bấm trên trang: bắt buộc tiêu đề + ngày phát hành, hạn quay/dựng tính ngược từ ngày phát, tối đa N video dài mỗi buổi dựng, điều kiện từng cột, tự chuyển cột khi đủ dữ liệu. Đưa thẻ lần đầu vào “Lên lịch phát”/“Đã phát hành” là bước DUYỆT — cần khoá quyền “Được đăng”.',
+};
+
+export const AI_TOPIC: McpTopic = {
+  server: SERVER,
+  prefix: 'ai_board_',
+  boardName: 'Bảng dự án team AI',
+  agentName: 'Agent Bảng team AI',
+  fileName: 'ket-noi-mcp-ai-board.md',
+  intro:
+    'Cho Claude, Cursor, VS Code, n8n, Hermes… xem dự án, thêm/sửa dự án, chuyển giai đoạn và ghi bình luận tiến độ bằng lời. Agent bị kiểm đúng luật giới hạn số dự án chạy cùng lúc như khi kéo thẻ trên trang.',
+  prompts: [
+    'Dùng media-hub: tóm tắt Bảng dự án team AI — mỗi người đang chạy mấy dự án, dự án nào quá hạn.',
+    'Thêm dự án “<tên>” cho <người phụ trách>, hạn <YYYY-MM-DD>, giai đoạn Waiting.',
+    'Chuyển dự án “<tên>” sang In progress (nếu người đó đã đủ giới hạn thì báo lại, đừng ép).',
+    'Ghi bình luận vào dự án “<tên>”: <tiến độ hôm nay>.',
+    'Liệt kê dự án đang Paused và đề xuất cái nào nên chạy lại.',
+  ],
+  tools: [
+    ['ai_board_xem', 'doc', 'Các cột, giới hạn, danh sách dự án; kèm id để xem toàn bộ bình luận'],
+    ['ai_board_luu_du_an', 'nhap', 'Thêm / sửa dự án, chuyển cột (bị chặn khi cột giới hạn đã đầy)'],
+    ['ai_board_binh_luan', 'nhap', 'Thêm bình luận vào dự án (tên người viết “Agent MCP”)'],
+    ['ai_board_xoa_du_an', 'dang', 'Xoá dự án và bình luận của nó — không hoàn tác'],
+  ],
+  rules:
+    'Dự án được gọi bằng id (lấy từ ai_board_xem). Cột đánh dấu giới hạn chỉ nhận thêm dự án khi người phụ trách (hoặc cả team, theo Cài đặt cột) chưa chạm giới hạn. Muốn thêm/sửa cột hoặc đổi giới hạn thì làm trên trang (Cài đặt cột).',
+};

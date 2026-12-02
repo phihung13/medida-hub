@@ -24,6 +24,7 @@ export interface AiProject {
   domain?: string;
   pic?: string;
   value?: string;
+  startDate?: string; // YYYY-MM-DD
   durationWeeks?: string;
   requiredDate?: string; // YYYY-MM-DD
   notes?: string;
@@ -44,10 +45,20 @@ export const PROJECT_FIELDS = [
   'domain',
   'pic',
   'value',
+  'startDate',
   'durationWeeks',
   'requiredDate',
   'notes',
 ] as const;
+
+// Hạn gợi ý = ngày bắt đầu + số tuần ('' nếu thiếu).
+export const addWeeks = (start?: string, weeks?: string) => {
+  const n = parseFloat(String(weeks || '').replace(',', '.'));
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !(n > 0)) return '';
+  const d = new Date(start + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + Math.round(n * 7));
+  return d.toISOString().slice(0, 10);
+};
 
 export const STAGE_COLORS = ['#8B93A1', '#1E6FD9', '#E8A33D', '#8B5CF6', '#2FB37A', '#FF5A52'];
 

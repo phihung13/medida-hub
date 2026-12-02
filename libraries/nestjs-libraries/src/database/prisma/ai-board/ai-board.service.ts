@@ -66,8 +66,10 @@ export class AiBoardService {
     if (!data.name) {
       throw new BadRequestException('Dự án cần có tên.');
     }
-    if (data.requiredDate && !/^\d{4}-\d{2}-\d{2}$/.test(data.requiredDate)) {
-      throw new BadRequestException('Hạn dạng YYYY-MM-DD.');
+    for (const k of ['startDate', 'requiredDate'] as const) {
+      if (data[k] && !/^\d{4}-\d{2}-\d{2}$/.test(data[k])) {
+        throw new BadRequestException('Ngày dạng YYYY-MM-DD.');
+      }
     }
     const full = checkAiLimit(config, projects, base || null, { ...data, status });
     if (full) {
