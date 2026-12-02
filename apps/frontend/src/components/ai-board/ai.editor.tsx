@@ -1,0 +1,319 @@
+'use client';
+
+import { FC, FormEvent, useId, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { fmt, today } from '@gitroom/frontend/components/media-board/logic';
+import { Field, Fieldset, Sheet, btnCls, inputCls } from '@gitroom/frontend/components/media-board/ui';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import { trackFeature } from '@gitroom/frontend/components/usage/usage.tracker';
+import { useToaster } from '@gitroom/react/toaster/toaster';
+import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import { AiConfig, AiProject, addWeeks, checkAiLimit } from '@gitroom/helpers/utils/ai-board.logic';
+import { useAiApi, useAiComments } from './ai-board.hooks';
+
+// ============================================================================
+//  Khung sửa dự án — CHÉP NGUYÊN khung media-board/editor.sheet.tsx (nhóm
+//  Fieldset, ô hộp gợi ý tính hạn, nút xoá bấm 2 lần, Huỷ / Lưu thay đổi),
+//  thêm phần Bình luận bên dưới.
+// ============================================================================
+
+type Form = {
+  name: string;
+  domain: string;
+  pic: string;
+  value: string;
+  startDate: string;
+  durationWeeks: string;
+  requiredDate: string;
+  status: string;
+  notes: string;
+};
+
+const s = (v: any) => (v === undefined || v === null ? '' : String(v));
+
+const Comments: FC<{ projectId: string; onChange: () => void }> = ({ projectId, onChange }) => {
+  const { data, mutate } = useAiComments(projectId);
+  const api = useAiApi();
+  const toaster = useToaster();
+  const user = useUser();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await work();
+      await mutate();
+      onChange();
+    } catch (e: any) {
+      toaster.show(e.message, 'warning');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Fieldset legend={`Bình luận${data?.length ? ` · ${data.length}` : ''}`}>
+      {data?.map((c) => (
+        <div key={c.id} className="bg-newBgColor rounded-[8px] px-[10px] py-[8px] text-[13px]">
+          <div className="flex items-center gap-[8px] text-[11.5px] text-textItemBlur">
+            <b className="text-textColor">{c.author}</b>
+            <span>{new Date(c.createdAt).toLocaleString('vi-VN')}</span>
+            <span className="flex-1" />
+            {c.userId === user?.id && (
+              <button
+                type="button"
+                className="hover:text-[#FF5A52]"
+                disabled={busy}
+                onClick={async () => {
+                  if (!(await deleteDialog('Xoá bình luận này?', 'Xoá', 'Xoá bình luận', 'Huỷ'))) return;
+                  run(() => api(`/comments/${c.id}`, 'DELETE'));
+                }}
+              >
+                Xoá
+              </button>
+            )}
+          </div>
+          <div className="whitespace-pre-wrap break-words">{c.content}</div>
+        </div>
+      ))}
+      <textarea
+        aria-label="Viết bình luận"
+        rows={3}
+        placeholder="Viết bình luận, cập nhật tiến độ…"
+        className={clsx(inputCls, 'h-auto py-[7px]')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="flex justify-end">
+        <button
+          type="button"
+          className={btnCls('primary')}
+          disabled={busy || !text.trim()}
+          onClick={() =>
+            run(async () => {
+              await api(`/projects/${projectId}/comments`, 'POST', { content: text });
+              setText('');
+              trackFeature('du-an-ai.binh-luan');
+            })
+          }
+        >
+          Gửi bình luận
+        </button>
+      </div>
+    </Fieldset>
+  );
+};
+
+export const AiEditorSheet: FC<{
+  config: AiConfig;
+  projects: AiProject[];
+  id: string | null;
+  preset?: Partial<AiProject>;
+  errMsg?: string;
+  onClose: () => void;
+  onCreate: (body: Partial<AiProject>) => Promise<void>;
+  onSet: (id: string, body: Partial<AiProject>) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onComment: () => void;
+}> = ({ config, projects, id, preset = {}, errMsg = '', onClose, onCreate, onSet, onDelete, onComment }) => {
+  const uid = useId();
+  const base = id ? projects.find((p) => p.id === id) || null : null;
+  // Khởi tạo form đúng 1 lần khi mở sheet (sheet được mount lại cho mỗi thẻ).
+  const [f, setF] = useState<Form>(() => {
+    const c: Partial<AiProject> = { status: config.stages[0]?.id, ...(base || {}), ...preset };
+    return {
+      name: s(c.name),
+      domain: s(c.domain),
+      pic: s(c.pic),
+      value: s(c.value),
+      startDate: s(c.startDate),
+      durationWeeks: s(c.durationWeeks),
+      requiredDate: s(c.requiredDate),
+      status: s(c.status),
+      notes: s(c.notes),
+    };
+  });
+  const [err, setErr] = useState(errMsg);
+  const [saving, setSaving] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const errRef = useRef<HTMLDivElement>(null);
+  const set = (k: keyof Form) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const read = (): Partial<AiProject> => ({
+    ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])),
+  });
+  const fail = (m: string) => {
+    setErr(m);
+    setTimeout(() => errRef.current?.scrollIntoView({ block: 'nearest' }), 0);
+  };
+
+  /* ---- gợi ý tính trực tiếp từ dữ liệu đang nhập ---- */
+  const d = read();
+  const stage = config.stages.find((x) => x.id === d.status);
+  const auto = addWeeks(d.startDate, d.durationWeeks);
+  const t = today();
+  const dlWarn: string[] = [];
+  if (!stage?.done) {
+    if (d.requiredDate && d.requiredDate < t) dlWarn.push('hạn hoàn thành đã qua');
+    if (d.startDate && d.requiredDate && d.startDate > d.requiredDate) dlWarn.push('ngày bắt đầu đang muộn hơn hạn');
+    if (auto && d.requiredDate && d.requiredDate < auto) dlWarn.push('hạn đang sớm hơn thời lượng đã khai');
+  }
+  const limitErr = checkAiLimit(config, projects, base, d);
+  const team = config.limitScope === 'team';
+  const capHint =
+    stage?.limited && !limitErr
+      ? `${team ? 'Cả team' : d.pic || 'Người chưa gán'} đang có ${
+          projects.filter((p) => p.status === stage.id && p.id !== base?.id && (team || (p.pic || '') === (d.pic || ''))).length
+        }/${config.limit} dự án ở “${stage.name}”.`
+      : '';
+  const fillDue = () => {
+    if (auto) setF((p) => ({ ...p, requiredDate: auto }));
+  };
+  // Đổi ngày bắt đầu / số tuần: hạn đang trống hoặc đang đúng bằng hạn tự tính thì tính lại.
+  const setTiming = (k: 'startDate' | 'durationWeeks') => (e: { target: { value: string } }) =>
+    setF((p) => {
+      const prevAuto = addWeeks(p.startDate, p.durationWeeks);
+      const n = { ...p, [k]: e.target.value };
+      const a = addWeeks(n.startDate, n.durationWeeks);
+      if (a && (!p.requiredDate || p.requiredDate === prevAuto)) n.requiredDate = a;
+      return n;
+    });
+
+  /* ---- sự kiện ---- */
+  const remove = async () => {
+    if (!base) return;
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    await onDelete(base.id);
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!d.name) return fail('Dự án cần có tên.');
+    if (d.startDate && d.requiredDate && d.startDate > d.requiredDate) return fail('Ngày bắt đầu đang muộn hơn hạn hoàn thành.');
+    if (limitErr) return fail(limitErr);
+    setSaving(true);
+    try {
+      if (base) await onSet(base.id, d);
+      else await onCreate(d);
+    } catch (er: any) {
+      setSaving(false);
+      fail(er?.message || 'Chưa lưu được, thử lại sau ít giây.');
+    }
+  };
+
+  /* ---- datalist ---- */
+  const L = { people: `${uid}-people` };
+  const people = [...new Set(projects.map((p) => p.pic || '').filter(Boolean))].sort();
+  const fid = (k: string) => `${uid}-${k}`;
+
+  return (
+    <Sheet onClose={onClose}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-[14px]">
+        <h2 className="m-0 text-[17px] font-[800]">{base ? 'Sửa dự án' : 'Thêm dự án'}</h2>
+        <div ref={errRef}>
+          {err && <div className="bg-[#FF5A52]/15 text-[#FF5A52] rounded-[6px] px-[11px] py-[9px] text-[13px] font-[600]">{err}</div>}
+        </div>
+
+        <Fieldset legend="Dự án">
+          <Field label="Tên dự án" htmlFor={fid('name')}>
+            <input id={fid('name')} autoFocus required className={inputCls} value={f.name} onChange={set('name')} placeholder="VD: Chatbot tuyển sinh" />
+          </Field>
+          <Field label="Domain / link" htmlFor={fid('domain')} help="Link sản phẩm hoặc tên miền — trên thẻ bấm được để mở.">
+            <input id={fid('domain')} className={inputCls} value={f.domain} onChange={set('domain')} placeholder="VD: bevui.truongvietanh.com" />
+          </Field>
+        </Fieldset>
+
+        <Fieldset legend="Thời gian · điền trước để tính hạn">
+          <div className="grid grid-cols-3 max-[520px]:grid-cols-1 gap-[12px]">
+            <Field label="Ngày bắt đầu" htmlFor={fid('start')}>
+              <input id={fid('start')} type="date" className={inputCls} value={f.startDate} onChange={setTiming('startDate')} />
+            </Field>
+            <Field label="Thời lượng (tuần)" htmlFor={fid('weeks')}>
+              <input id={fid('weeks')} type="number" min="0" step="0.5" className={inputCls} value={f.durationWeeks} onChange={setTiming('durationWeeks')} />
+            </Field>
+            <Field label="Hạn hoàn thành" htmlFor={fid('due')}>
+              <input id={fid('due')} type="date" className={inputCls} value={f.requiredDate} onChange={set('requiredDate')} />
+            </Field>
+          </div>
+          <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">
+            {!auto ? (
+              'Chọn ngày bắt đầu và số tuần để bảng tính hạn hoàn thành.'
+            ) : (
+              <>
+                Bắt đầu: <strong>{fmt(d.startDate)}</strong> · Thời lượng: <strong>{d.durationWeeks} tuần</strong> · Hạn theo thời lượng:{' '}
+                <strong>{fmt(auto)}</strong>{' '}
+                {d.requiredDate !== auto && (
+                  <button type="button" className={clsx(btnCls('default', true), 'ms-[6px]')} onClick={fillDue}>
+                    Điền hạn theo thời lượng
+                  </button>
+                )}
+              </>
+            )}
+            {dlWarn.length > 0 && (
+              <>
+                <br />
+                <span className="text-[#FF5A52] font-[600]">{dlWarn.join('; ')}</span>
+              </>
+            )}
+          </div>
+        </Fieldset>
+
+        <Fieldset legend="Người & giá trị">
+          <div className="grid grid-cols-2 max-[520px]:grid-cols-1 gap-[12px]">
+            <Field label="Người phụ trách (PIC)" htmlFor={fid('pic')}>
+              <input id={fid('pic')} list={L.people} className={inputCls} value={f.pic} onChange={set('pic')} placeholder="VD: hung.nguyen" />
+            </Field>
+            <Field label="Giá trị" htmlFor={fid('value')}>
+              <input id={fid('value')} className={inputCls} value={f.value} onChange={set('value')} placeholder="Lợi ích dự án mang lại" />
+            </Field>
+          </div>
+        </Fieldset>
+
+        <div className="grid grid-cols-2 max-[520px]:grid-cols-1 gap-[12px]">
+          <Field label="Giai đoạn" htmlFor={fid('status')}>
+            <select id={fid('status')} className={inputCls} value={f.status} onChange={set('status')}>
+              {config.stages.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        {limitErr ? (
+          <div className="bg-[#FF5A52]/15 text-[#FF5A52] rounded-[6px] px-[11px] py-[9px] text-[12.5px] font-[600]">{limitErr}</div>
+        ) : (
+          capHint && <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">{capHint}</div>
+        )}
+        <Field label="Ghi chú" htmlFor={fid('notes')}>
+          <textarea id={fid('notes')} rows={4} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.notes} onChange={set('notes')} />
+        </Field>
+
+        <div className="flex flex-wrap gap-[8px] justify-end">
+          {base && (
+            <button type="button" className={btnCls('danger')} onClick={remove}>
+              {armed ? 'Bấm lần nữa để xoá' : 'Xoá dự án'}
+            </button>
+          )}
+          <span className="flex-1" />
+          <button type="button" className={btnCls()} onClick={onClose}>
+            Huỷ
+          </button>
+          <button type="submit" className={btnCls('primary')} disabled={saving}>
+            {base ? 'Lưu thay đổi' : 'Tạo dự án'}
+          </button>
+        </div>
+      </form>
+
+      {base && <Comments projectId={base.id} onChange={onComment} />}
+
+      <datalist id={L.people}>
+        {people.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
+    </Sheet>
+  );
+};
