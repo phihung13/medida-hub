@@ -6,6 +6,7 @@ export class AiProjectDto {
   @IsOptional() @IsString() @MaxLength(500) domain?: string;
   @IsOptional() @IsString() @MaxLength(100) pic?: string;
   @IsOptional() @IsString() @MaxLength(500) value?: string;
+  @IsOptional() @IsString() @MaxLength(10) startDate?: string;
   @IsOptional() @IsString() @MaxLength(20) durationWeeks?: string;
   @IsOptional() @IsString() @MaxLength(10) requiredDate?: string;
   @IsOptional() @IsString() @MaxLength(5000) notes?: string;

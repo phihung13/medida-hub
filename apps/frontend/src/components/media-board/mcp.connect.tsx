@@ -12,7 +12,8 @@ import {
   KEY_PLACEHOLDER,
   MCP_LEVELS,
   McpLevel,
-  SAMPLE_PROMPTS,
+  MEDIA_TOPIC,
+  McpTopic,
   TEST_EXPECT,
   buildMcpGuide,
   mcpClients,
@@ -84,7 +85,11 @@ const Tabs: FC<{ items: { id: string; name: string }[]; value: string; onChange:
   </div>
 );
 
-export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
+export const McpConnectSheet: FC<{ onClose: () => void; topic?: McpTopic; boardPath?: string }> = ({
+  onClose,
+  topic = MEDIA_TOPIC,
+  boardPath = '/media-board',
+}) => {
   const fetch = useFetch();
   const toaster = useToaster();
   const user = useUser();
@@ -92,7 +97,7 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
   const endpoint = `${resolveBaseUrl(mcpUrl || backendUrl)}/mcp`;
   const admin = isAdmin((user as any)?.role);
 
-  const [name, setName] = useState('Agent Bảng sản xuất');
+  const [name, setName] = useState(topic.agentName);
   const [level, setLevel] = useState<McpLevel>('nhap');
   const [key, setKey] = useState('');
   const [keyLevel, setKeyLevel] = useState<McpLevel | undefined>();
@@ -138,7 +143,7 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
     setKeyName('');
   };
 
-  const clients = mcpClients(endpoint, key);
+  const clients = mcpClients(endpoint, key, topic.server, topic.prefix);
   const cur = clients.find((c) => c.id === client) || clients[0];
   const tests = testCommands(endpoint, key);
   const curTest = tests.find((x) => x.id === testTab) || tests[0];
@@ -148,8 +153,9 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
       key,
       keyName,
       level: keyLevel,
-      boardUrl: typeof window !== 'undefined' ? `${window.location.origin}/media-board` : undefined,
+      boardUrl: typeof window !== 'undefined' ? `${window.location.origin}${boardPath}` : undefined,
       date: new Date().toLocaleString('vi-VN'),
+      topic,
     });
 
   const download = () => {
@@ -157,7 +163,7 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = u;
-    a.download = 'ket-noi-mcp-media-hub.md';
+    a.download = topic.fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -169,8 +175,7 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
       <div className="flex flex-col gap-[4px]">
         <h2 className="m-0 text-[17px] font-[800]">Kết nối agent AI (MCP)</h2>
         <p className="m-0 text-[12.5px] text-textItemBlur leading-[1.6]">
-          Cho Claude, Cursor, VS Code, n8n, Hermes… đọc và thao tác Bảng sản xuất (thêm thẻ, xếp lịch dựng, chuyển cột, tạo bản cắt…)
-          bằng lời. Agent bị kiểm đúng các luật như khi bấm trên trang.
+          {topic.intro}
         </p>
       </div>
 
@@ -273,7 +278,7 @@ export const McpConnectSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <Step n={4} title="Thử ra lệnh cho agent">
         <ul className="m-0 p-0 list-none flex flex-col gap-[6px]">
-          {SAMPLE_PROMPTS.map((p) => (
+          {topic.prompts.map((p) => (
             <li key={p} className="flex gap-[8px] items-start text-[13px] leading-[1.5]">
               <span className="flex-1 bg-newBgColor rounded-[6px] px-[10px] py-[6px]">{p}</span>
               <button type="button" className={btnCls('default', true)} onClick={() => copyText(p)}>

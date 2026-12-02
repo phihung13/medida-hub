@@ -242,9 +242,11 @@ Trang `/ai-board` (menu **AI Team**). Các cột giai đoạn sửa được tro
 | Công cụ | Quyền | Việc |
 |---|---|---|
 | `ai_board_xem` | doc | Cột, giới hạn, danh sách dự án; truyền `id` để đọc bình luận |
-| `ai_board_luu_du_an` | nhap | Thêm / sửa dự án, chuyển cột bằng `status` |
+| `ai_board_luu_du_an` | nhap | Thêm / sửa dự án (`startDate`, `durationWeeks`, `requiredDate` dạng YYYY-MM-DD), chuyển cột bằng `status` |
 | `ai_board_binh_luan` | nhap | Thêm bình luận vào dự án |
 | `ai_board_xoa_du_an` | dang | Xoá hẳn dự án và bình luận |
+
+Trên trang có nút **Kết nối agent AI (MCP)** (biểu tượng phích cắm, cạnh "Cài đặt cột") giống Bảng sản xuất: tạo khoá, cấu hình cho từng ứng dụng, câu lệnh mẫu, tải file `ket-noi-mcp-ai-board.md`. Khung này dùng chung `media-board/mcp.connect.tsx`, nội dung riêng nằm ở `AI_TOPIC` trong `mcp.guide.ts`.
 
 ## 4b. Công cụ bổ sung: ảnh, chân bài, hashtag, kênh, viral, tự động hoá, Zalo (15/10/2026)
 
