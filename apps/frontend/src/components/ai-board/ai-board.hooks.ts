@@ -38,6 +38,19 @@ export const useAiComments = (projectId?: string) => {
   );
 };
 
+// Số bình luận cũ của sheet còn chờ nạp (0 → ẩn lời nhắc). Không cần làm mới liên tục.
+export const useAiSheetComments = (enabled: boolean) => {
+  const fetch = useFetch();
+  return useSWR<{ pending: number; missing: string[] }>(
+    enabled ? '/ai-board/seed-comments' : null,
+    async (u: string) => {
+      const r = await (await fetch(u)).json();
+      return { pending: Number(r?.pending) || 0, missing: Array.isArray(r?.missing) ? r.missing : [] };
+    },
+    { revalidateOnFocus: false }
+  );
+};
+
 export const useAiApi = () => {
   const fetch = useFetch();
   // Lỗi từ backend (vd chạm giới hạn) được ném ra nguyên câu để hiện cho người dùng.

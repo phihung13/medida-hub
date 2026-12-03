@@ -80,6 +80,20 @@ export class AiBoardRepository {
     });
   }
 
+  // Bình luận nạp từ sheet không gắn tài khoản (userId null).
+  listImportedComments(orgId: string) {
+    return this._comment.model.aiProjectComment.findMany({
+      where: { organizationId: orgId, userId: null },
+      select: { projectId: true, author: true, createdAt: true, content: true },
+    });
+  }
+
+  createComments(
+    rows: { organizationId: string; projectId: string; author: string; content: string; createdAt: Date }[]
+  ) {
+    return this._comment.model.aiProjectComment.createMany({ data: rows });
+  }
+
   // Chỉ xoá được bình luận của chính mình.
   async deleteComment(orgId: string, id: string, userId: string) {
     const { count } = await this._comment.model.aiProjectComment.deleteMany({

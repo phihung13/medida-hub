@@ -9,7 +9,7 @@ import { SEV_CLS, btnCls, inputCls } from '@gitroom/frontend/components/media-bo
 import { McpConnectSheet } from '@gitroom/frontend/components/media-board/mcp.connect';
 import { AI_TOPIC } from '@gitroom/frontend/components/media-board/mcp.guide';
 import { AiConfig, AiProject, checkAiLimit, mergeAiConfig } from '@gitroom/helpers/utils/ai-board.logic';
-import { useAiApi, useAiConfig, useAiProjects } from './ai-board.hooks';
+import { useAiApi, useAiConfig, useAiProjects, useAiSheetComments } from './ai-board.hooks';
 import { AiKanbanView, QuickAddResult, aiAlerts } from './ai.kanban';
 import { AiListView } from './ai.list';
 import { AiEditorSheet } from './ai.editor';
@@ -120,6 +120,7 @@ export const AiBoardComponent: FC = () => {
 
   const loaded = prj.data !== undefined || !!prj.error;
   const projects = useMemo(() => prj.data || [], [prj.data]);
+  const oldCmt = useAiSheetComments(loaded && projects.length > 0);
   const config: AiConfig = useMemo(() => mergeAiConfig(cfg.data), [cfg.data]);
   const stageOf = useCallback((p: AiProject) => config.stages.find((s) => s.id === p.status), [config]);
 
@@ -294,6 +295,18 @@ export const AiBoardComponent: FC = () => {
     setSeeding(false);
   };
 
+  const seedComments = async () => {
+    setSeeding(true);
+    try {
+      const r = await api('/seed-comments', 'POST');
+      await Promise.all([prj.mutate(), oldCmt.mutate()]);
+      toast(`Đã nạp ${r?.added || 0} bình luận cũ từ sheet`);
+    } catch (e: any) {
+      toast(e?.message || 'Chưa nạp được.', false);
+    }
+    setSeeding(false);
+  };
+
   let content: ReactNode = null;
   if (view === 'board')
     content = (
@@ -418,6 +431,15 @@ export const AiBoardComponent: FC = () => {
             Bảng đang trống. Có thể nạp danh sách dự án từ sheet “AI Project tracking” (tuần 27/11).
             <button type="button" className={btnCls('primary', true)} disabled={seeding} onClick={seed}>
               {seeding ? 'Đang nạp…' : 'Nạp từ sheet'}
+            </button>
+          </div>
+        )}
+        {!!oldCmt.data?.pending && (
+          <div className="bg-btnPrimary/10 px-[12px] py-[10px] rounded-[8px] text-[13px] mt-[4px] mb-[6px] flex flex-wrap items-center gap-[10px]">
+            Còn {oldCmt.data.pending} bình luận cũ trên sheet “AI Project tracking” chưa nạp vào các dự án (giữ tên người viết và
+            ngày gốc).
+            <button type="button" className={btnCls('primary', true)} disabled={seeding} onClick={seedComments}>
+              {seeding ? 'Đang nạp…' : 'Nạp bình luận cũ'}
             </button>
           </div>
         )}
