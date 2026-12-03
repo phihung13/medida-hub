@@ -8,6 +8,7 @@ import {
   sanitizeAiConfig,
   seedProjects,
 } from '@gitroom/helpers/utils/ai-board.logic';
+import { SHEET_COMMENTS } from '@gitroom/nestjs-libraries/database/prisma/ai-board/ai-board.sheet-comments';
 
 const pickFields = (body: Record<string, any>) => {
   const out: Record<string, string> = {};
@@ -101,6 +102,45 @@ export class AiBoardService {
       seedProjects().map(({ status, ...data }) => ({ status, data }))
     );
     return this.listProjects(orgId);
+  }
+
+  // Nạp bình luận cũ của sheet, giữ người viết + thời điểm gốc. Ghép theo tên dự
+  // án; cái đã nạp (cùng dự án, người viết, thời điểm, nội dung) thì bỏ qua.
+  // dryRun = chỉ đếm số còn chờ nạp (để trang hiện/ẩn lời nhắc).
+  async seedComments(orgId: string, dryRun = false) {
+    const idOf = new Map(
+      (await this.listProjects(orgId)).map((p) => [String(p.name || '').trim().toLowerCase(), p.id])
+    );
+    const key = (projectId: string, author: string, at: Date, content: string) =>
+      [projectId, author, at.toISOString(), content].join('|');
+    const have = new Set(
+      (await this._repository.listImportedComments(orgId)).map((c) =>
+        key(c.projectId, c.author, c.createdAt, c.content)
+      )
+    );
+    const rows: { organizationId: string; projectId: string; author: string; content: string; createdAt: Date }[] = [];
+    const missing = new Set<string>();
+    let existed = 0;
+    for (const [name, author, at, content] of SHEET_COMMENTS) {
+      const projectId = idOf.get(name.toLowerCase());
+      if (!projectId) {
+        missing.add(name);
+        continue;
+      }
+      const createdAt = new Date(at);
+      if (have.has(key(projectId, author, createdAt, content))) {
+        existed++;
+        continue;
+      }
+      rows.push({ organizationId: orgId, projectId, author, content, createdAt });
+    }
+    if (dryRun) {
+      return { pending: rows.length, existed, missing: [...missing] };
+    }
+    if (rows.length) {
+      await this._repository.createComments(rows);
+    }
+    return { added: rows.length, existed, missing: [...missing] };
   }
 
   listComments(orgId: string, projectId: string) {

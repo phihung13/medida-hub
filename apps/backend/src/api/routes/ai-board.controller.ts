@@ -40,6 +40,16 @@ export class AiBoardController {
     return this._aiBoardService.seed(org.id);
   }
 
+  @Get('/seed-comments')
+  pendingSeedComments(@GetOrgFromRequest() org: Organization) {
+    return this._aiBoardService.seedComments(org.id, true);
+  }
+
+  @Post('/seed-comments')
+  seedComments(@GetOrgFromRequest() org: Organization) {
+    return this._aiBoardService.seedComments(org.id);
+  }
+
   @Patch('/projects/:id')
   updateProject(
     @GetOrgFromRequest() org: Organization,

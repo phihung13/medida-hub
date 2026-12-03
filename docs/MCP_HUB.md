@@ -248,6 +248,8 @@ Trang `/ai-board` (menu **AI Team**). Các cột giai đoạn sửa được tro
 
 Trên trang có nút **Kết nối agent AI (MCP)** (biểu tượng phích cắm, cạnh "Cài đặt cột") giống Bảng sản xuất: tạo khoá, cấu hình cho từng ứng dụng, câu lệnh mẫu, tải file `ket-noi-mcp-ai-board.md`. Khung này dùng chung `media-board/mcp.connect.tsx`, nội dung riêng nằm ở `AI_TOPIC` trong `mcp.guide.ts`.
 
+Bình luận cũ trên sheet "AI Project tracking" (141 tin, 16/08–29/11/2026) chép sẵn ở `ai-board.sheet-comments.ts`. Khi còn tin chưa nạp, trang hiện lời nhắc kèm nút **Nạp bình luận cũ** (`GET`/`POST /ai-board/seed-comments`). Tin được ghép theo tên dự án, giữ người viết và thời điểm gốc, không gắn tài khoản nên không ai xoá được qua giao diện. Bấm lại không nhân đôi vì tin trùng dự án + người viết + thời điểm + nội dung sẽ bị bỏ qua.
+
 ## 4b. Công cụ bổ sung: ảnh, chân bài, hashtag, kênh, viral, tự động hoá, Zalo (15/10/2026)
 
 Quy ước thêm:
