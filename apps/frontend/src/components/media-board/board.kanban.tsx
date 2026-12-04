@@ -71,14 +71,15 @@ const Stat: FC<{ label: string; value: string }> = ({ label, value }) => (
 );
 
 // Danh sách thẻ của cột: cao đúng bằng 3 thẻ đầu, nhiều hơn thì cuộn.
-export const CardList: FC<{ children: ReactNode }> = ({ children }) => {
+// `all`: cột dài theo số thẻ, không cuộn trong cột (bảng dự án AI dùng).
+export const CardList: FC<{ children: ReactNode; all?: boolean }> = ({ children, all }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [max, setMax] = useState<number>();
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const items = Array.from(el.children) as HTMLElement[];
-    if (items.length <= VISIBLE_CARDS) {
+    if (all || items.length <= VISIBLE_CARDS) {
       setMax(undefined);
       return;
     }
@@ -88,7 +89,7 @@ export const CardList: FC<{ children: ReactNode }> = ({ children }) => {
     const ro = new ResizeObserver(measure);
     head.forEach((x) => ro.observe(x));
     return () => ro.disconnect();
-  }, [children]);
+  }, [children, all]);
   return (
     <div
       ref={ref}
