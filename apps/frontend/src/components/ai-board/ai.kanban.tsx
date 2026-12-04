@@ -500,7 +500,7 @@ const Column: FC<{
           </button>
         )}
         {items.length ? (
-          <CardList>
+          <CardList all>
             {items.map((p, i) => (
               <Card
                 key={p.id}
