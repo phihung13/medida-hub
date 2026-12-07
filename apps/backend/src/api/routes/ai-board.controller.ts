@@ -10,6 +10,8 @@ import {
   AiProjectDto,
 } from '@gitroom/nestjs-libraries/dtos/ai-board/ai-board.dto';
 
+const by = (user: User) => ({ userId: user.id, author: user.name || user.email.split('@')[0] });
+
 @ApiTags('AI Board')
 @Controller('/ai-board')
 export class AiBoardController {
@@ -31,8 +33,12 @@ export class AiBoardController {
   }
 
   @Post('/projects')
-  createProject(@GetOrgFromRequest() org: Organization, @Body() body: AiProjectDto) {
-    return this._aiBoardService.saveProject(org.id, null, body);
+  createProject(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() body: AiProjectDto
+  ) {
+    return this._aiBoardService.saveProject(org.id, null, body, by(user));
   }
 
   @Post('/seed')
@@ -53,10 +59,11 @@ export class AiBoardController {
   @Patch('/projects/:id')
   updateProject(
     @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
     @Param('id') id: string,
     @Body() body: AiProjectDto
   ) {
-    return this._aiBoardService.saveProject(org.id, id, body);
+    return this._aiBoardService.saveProject(org.id, id, body, by(user));
   }
 
   @Delete('/projects/:id')
@@ -79,8 +86,8 @@ export class AiBoardController {
     return this._aiBoardService.addComment(
       org.id,
       id,
-      user.id,
-      user.name || user.email.split('@')[0],
+      by(user).userId,
+      by(user).author,
       body.content
     );
   }

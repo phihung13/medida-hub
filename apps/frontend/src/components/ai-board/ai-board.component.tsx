@@ -171,7 +171,7 @@ export const AiBoardComponent: FC = () => {
       if (fp && p.pic !== fp) return false;
       if (fs && p.status !== fs) return false;
       if (fc && !commentsIn(p, fc)) return false;
-      if (k && !`${p.name} ${p.domain} ${p.notes} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
+      if (k && !`${p.name} ${p.domain} ${p.lastComment?.content || ''} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
       if (alertFilter === 'red') return sevOf(a) === 'red';
       if (alertFilter === 'soon') return !!p.requiredDate && a.some((x) => x[0] === 'amber' && /đến hạn/.test(x[1]));
       if (alertFilter === 'nodate') return !st?.done && !p.requiredDate;
@@ -285,7 +285,7 @@ export const AiBoardComponent: FC = () => {
       'Thời lượng (tuần)',
       'Hạn',
       'Giá trị',
-      'Ghi chú',
+      'Bình luận mới nhất',
       'Số bình luận',
       `Bình luận ${commentWindowName(cw)}`,
     ];
@@ -299,7 +299,7 @@ export const AiBoardComponent: FC = () => {
         p.durationWeeks,
         p.requiredDate,
         p.value,
-        p.notes,
+        p.lastComment ? `${p.lastComment.author}: ${p.lastComment.content}` : '',
         p.commentCount || 0,
         commentsIn(p, cw),
       ]

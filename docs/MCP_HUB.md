@@ -252,6 +252,8 @@ Bình luận cũ trên sheet "AI Project tracking" (141 tin, 16/08–29/11/2026)
 
 Bình luận theo tuần: mỗi dự án trả thêm `commentDates` (thời điểm mọi bình luận, mới nhất trước). Tuần tính thứ 2 → chủ nhật theo giờ Việt Nam (`weekOf` trong `ai-board.logic.ts`). Trên trang, chấm đỏ có số ở góc thẻ = số bình luận trong khung đang xem (mặc định 7 ngày qua); ô lọc "Mọi bình luận" chọn 7 ngày qua / tuần này / tuần trước / tuần cũ, nhãn kèm số dự án; chip "Có bình luận …" bấm để lọc nhanh 7 ngày qua; trong khung sửa thẻ, bình luận thuộc khung đó có nhãn "mới".
 
+Không còn ô Ghi chú riêng: `notes` gửi kèm khi tạo/sửa dự án (web lúc tạo, MCP `save`) được lưu thành một bình luận mới (người lưu; MCP là "Agent MCP") rồi bỏ khỏi dự án. Ghi chú có từ trước được chuyển một lần khi bảng tải: người viết = PIC, ngày = lần sửa cuối của dự án. Trong khung sửa thẻ, Bình luận nằm trên cùng, mới nhất trước, mỗi cái ghi tên tuần; bấm "Lưu thay đổi" khi ô bình luận còn chữ thì bình luận cũng được gửi.
+
 ## 4b. Công cụ bổ sung: ảnh, chân bài, hashtag, kênh, viral, tự động hoá, Zalo (15/10/2026)
 
 Quy ước thêm:
