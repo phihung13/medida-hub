@@ -8,7 +8,16 @@ import { sevOf, today } from '@gitroom/frontend/components/media-board/logic';
 import { SEV_CLS, btnCls, inputCls } from '@gitroom/frontend/components/media-board/ui';
 import { McpConnectSheet } from '@gitroom/frontend/components/media-board/mcp.connect';
 import { AI_TOPIC } from '@gitroom/frontend/components/media-board/mcp.guide';
-import { AiConfig, AiProject, checkAiLimit, mergeAiConfig } from '@gitroom/helpers/utils/ai-board.logic';
+import {
+  AiConfig,
+  AiProject,
+  RECENT,
+  checkAiLimit,
+  commentWindowName,
+  commentsIn,
+  mergeAiConfig,
+  weekOf,
+} from '@gitroom/helpers/utils/ai-board.logic';
 import { useAiApi, useAiConfig, useAiProjects, useAiSheetComments } from './ai-board.hooks';
 import { AiKanbanView, QuickAddResult, aiAlerts } from './ai.kanban';
 import { AiListView } from './ai.list';
@@ -64,14 +73,20 @@ const Chip: FC<{
   );
 };
 
-const Select: FC<{ label: string; value: string; first: string; options: string[] | [string, string][]; onChange: (v: string) => void }> = ({
-  label,
-  value,
-  first,
-  options,
-  onChange,
-}) => (
-  <select aria-label={label} className={clsx(inputCls, 'flex-[0_1_190px]')} value={value} onChange={(e) => onChange(e.target.value)}>
+const Select: FC<{
+  label: string;
+  value: string;
+  first: string;
+  options: string[] | [string, string][];
+  onChange: (v: string) => void;
+  wide?: boolean;
+}> = ({ label, value, first, options, onChange, wide }) => (
+  <select
+    aria-label={label}
+    className={clsx(inputCls, wide ? 'flex-[0_1_260px]' : 'flex-[0_1_190px]')}
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+  >
     <option value="">{first}</option>
     {options.map((o) => {
       const [v, l] = Array.isArray(o) ? o : [o, o];
@@ -98,6 +113,7 @@ export const AiBoardComponent: FC = () => {
   const [fPerson, setFPerson] = useState('');
   const [fStage, setFStage] = useState('');
   const [alertFilter, setAlertFilter] = useState<Af>('');
+  const [fCmt, setFCmt] = useState(''); // '' | '7d' | mốc tuần (thứ 2)
   const [sheet, setSheet] = useState<SheetState>(null);
   const [seeding, setSeeding] = useState(false);
 
@@ -129,6 +145,24 @@ export const AiBoardComponent: FC = () => {
   const fp = people.includes(fPerson) ? fPerson : '';
   const fs = config.stages.some((s) => s.id === fStage) ? fStage : '';
 
+  // Lọc bình luận: 7 ngày qua, tuần này, tuần trước + các tuần cũ có bình luận.
+  // Nhãn kèm số dự án có bình luận trong khung đó.
+  const cmtOptions = useMemo(() => {
+    const now = Date.now();
+    const weeks = new Set([weekOf(now), weekOf(now - 7 * 86400e3)]);
+    projects.forEach((p) => (p.commentDates || []).forEach((d) => weeks.add(weekOf(d))));
+    return [RECENT, ...[...weeks].sort().reverse()].map((w) => {
+      const n = projects.filter((p) => commentsIn(p, w, now) > 0).length;
+      return [w, `${commentWindowName(w, now)} · ${n} dự án`] as [string, string];
+    });
+  }, [projects]);
+  const fc = cmtOptions.some(([k]) => k === fCmt) ? fCmt : '';
+  const cw = fc || RECENT; // khung đếm chấm đỏ trên thẻ
+  const cmtSum = useMemo(() => {
+    const hit = projects.filter((p) => commentsIn(p, cw) > 0);
+    return { projects: hit.length, comments: hit.reduce((n, p) => n + commentsIn(p, cw), 0) };
+  }, [projects, cw]);
+
   const visible = useMemo(() => {
     const k = q.trim().toLowerCase();
     return projects.filter((p) => {
@@ -136,6 +170,7 @@ export const AiBoardComponent: FC = () => {
       const a = aiAlerts(p, st);
       if (fp && p.pic !== fp) return false;
       if (fs && p.status !== fs) return false;
+      if (fc && !commentsIn(p, fc)) return false;
       if (k && !`${p.name} ${p.domain} ${p.notes} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
       if (alertFilter === 'red') return sevOf(a) === 'red';
       if (alertFilter === 'soon') return !!p.requiredDate && a.some((x) => x[0] === 'amber' && /đến hạn/.test(x[1]));
@@ -143,7 +178,7 @@ export const AiBoardComponent: FC = () => {
       if (alertFilter === 'nopic') return !p.pic;
       return true;
     });
-  }, [projects, stageOf, q, fp, fs, alertFilter]);
+  }, [projects, stageOf, q, fp, fs, fc, alertFilter]);
 
   /* ---------- tổng hợp ---------- */
   const sum = useMemo(() => {
@@ -241,9 +276,33 @@ export const AiBoardComponent: FC = () => {
   );
 
   const exportCsv = useCallback(() => {
-    const head = ['Dự án', 'Domain / link', 'Phụ trách', 'Giai đoạn', 'Bắt đầu', 'Thời lượng (tuần)', 'Hạn', 'Giá trị', 'Ghi chú', 'Số bình luận'];
+    const head = [
+      'Dự án',
+      'Domain / link',
+      'Phụ trách',
+      'Giai đoạn',
+      'Bắt đầu',
+      'Thời lượng (tuần)',
+      'Hạn',
+      'Giá trị',
+      'Ghi chú',
+      'Số bình luận',
+      `Bình luận ${commentWindowName(cw)}`,
+    ];
     const lines = visible.map((p) =>
-      [p.name, p.domain, p.pic, stageOf(p)?.name || p.status, p.startDate, p.durationWeeks, p.requiredDate, p.value, p.notes, p.commentCount || 0]
+      [
+        p.name,
+        p.domain,
+        p.pic,
+        stageOf(p)?.name || p.status,
+        p.startDate,
+        p.durationWeeks,
+        p.requiredDate,
+        p.value,
+        p.notes,
+        p.commentCount || 0,
+        commentsIn(p, cw),
+      ]
         .map(csvCell)
         .join(',')
     );
@@ -256,7 +315,7 @@ export const AiBoardComponent: FC = () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 2000);
-  }, [visible, stageOf]);
+  }, [visible, stageOf, cw]);
 
   const addProject = () => openEditor(null, fp ? { pic: fp } : {});
 
@@ -316,13 +375,17 @@ export const AiBoardComponent: FC = () => {
         list={visible}
         loaded={loaded}
         basePreset={basePreset}
+        cmtWindow={cw}
         onOpen={(id) => openEditor(id)}
         onMove={move}
         onAdd={quickAdd}
         onFull={(p) => openEditor(null, p)}
       />
     );
-  if (view === 'list') content = <AiListView config={config} list={visible} loaded={loaded} onOpen={(id) => openEditor(id)} onCsv={exportCsv} />;
+  if (view === 'list')
+    content = (
+      <AiListView config={config} list={visible} loaded={loaded} cmtWindow={cw} onOpen={(id) => openEditor(id)} onCsv={exportCsv} />
+    );
 
   return (
     <div className="bg-newBgColorInner flex-1 flex flex-col min-w-0 text-[14px] leading-[1.45]">
@@ -393,6 +456,7 @@ export const AiBoardComponent: FC = () => {
             options={config.stages.map((s) => [s.id, s.name] as [string, string])}
             onChange={setFStage}
           />
+          <Select label="Lọc theo bình luận" value={fc} first="Mọi bình luận" options={cmtOptions} onChange={setFCmt} wide />
         </div>
       </header>
 
@@ -402,6 +466,14 @@ export const AiBoardComponent: FC = () => {
           <Chip sev={sum.soon ? 'amber' : 'green'} label="Đến hạn trong 7 ngày" n={sum.soon} pressed={alertFilter === 'soon'} onClick={() => toggleAf('soon')} />
           <Chip sev={sum.nodate ? 'amber' : 'green'} label="Chưa có hạn" n={sum.nodate} pressed={alertFilter === 'nodate'} onClick={() => toggleAf('nodate')} />
           <Chip sev={sum.nopic ? 'amber' : 'green'} label="Chưa gán người" n={sum.nopic} pressed={alertFilter === 'nopic'} onClick={() => toggleAf('nopic')} />
+          <Chip
+            sev={cmtSum.projects ? 'red' : 'green'}
+            label={`Có bình luận ${commentWindowName(cw).toLowerCase()}`}
+            n={cmtSum.projects}
+            extra={cmtSum.comments ? ` dự án · ${cmtSum.comments} bình luận` : ' dự án'}
+            pressed={!!fc}
+            onClick={() => setFCmt(fc ? '' : RECENT)}
+          />
           <Chip sev="" label="Đang chạy" n={sum.running} />
           <Chip sev="green" label="Đã xong" n={sum.done} />
         </div>
@@ -419,8 +491,24 @@ export const AiBoardComponent: FC = () => {
             'chưa cột nào áp giới hạn; '
           )}
           hạn hoàn thành = <strong className="text-textColor">ngày bắt đầu + số tuần</strong>; quá hạn viền đỏ, còn dưới{' '}
-          <strong className="text-textColor">7 ngày</strong> viền vàng; cột đã xong không tính trễ.
+          <strong className="text-textColor">7 ngày</strong> viền vàng; cột đã xong không tính trễ;{' '}
+          <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-[4px] rounded-full bg-[#FF5A52] text-white text-[10px] font-[700] align-middle">
+            2
+          </span>{' '}
+          trên thẻ = số bình luận trong <strong className="text-textColor">{commentWindowName(cw).toLowerCase()}</strong> (tuần tính
+          thứ 2 → chủ nhật).
         </div>
+        {fc && (
+          <div className="bg-[#FF5A52]/10 px-[12px] py-[8px] rounded-[8px] text-[13px] mb-[8px] flex flex-wrap items-center gap-[10px]">
+            <span>
+              <strong>{commentWindowName(fc)}</strong>: {cmtSum.projects}/{projects.length} dự án có bình luận ({cmtSum.comments}{' '}
+              bình luận). Bảng đang chỉ hiện các dự án này.
+            </span>
+            <button type="button" className="text-btnPrimary font-[600] hover:underline" onClick={() => setFCmt('')}>
+              Bỏ lọc
+            </button>
+          </div>
+        )}
         {(prj.error || cfg.error) && (
           <div className="bg-[#E8A33D]/15 text-[#D08A22] px-[12px] py-[10px] rounded-[8px] text-[13px] mt-[12px]">
             Không tải được dữ liệu bảng dự án. Tải lại trang để tiếp tục.
@@ -459,6 +547,7 @@ export const AiBoardComponent: FC = () => {
           onSet={onSet}
           onDelete={onDelete}
           onComment={() => prj.mutate()}
+          cmtWindow={cw}
         />
       )}
       {sheet?.kind === 'settings' && <AiSettingsSheet config={config} onClose={close} onSave={onSaveConfig} />}

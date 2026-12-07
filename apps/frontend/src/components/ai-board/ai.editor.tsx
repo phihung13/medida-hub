@@ -8,7 +8,15 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { trackFeature } from '@gitroom/frontend/components/usage/usage.tracker';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { AiConfig, AiProject, addWeeks, checkAiLimit } from '@gitroom/helpers/utils/ai-board.logic';
+import {
+  AiConfig,
+  AiProject,
+  RECENT,
+  addWeeks,
+  checkAiLimit,
+  commentWindowName,
+  inCommentWindow,
+} from '@gitroom/helpers/utils/ai-board.logic';
 import { useAiApi, useAiComments } from './ai-board.hooks';
 
 // ============================================================================
@@ -31,7 +39,8 @@ type Form = {
 
 const s = (v: any) => (v === undefined || v === null ? '' : String(v));
 
-const Comments: FC<{ projectId: string; onChange: () => void }> = ({ projectId, onChange }) => {
+// Bình luận nằm trong khung đang xem (mặc định 7 ngày qua) được tô đỏ + nhãn "mới".
+const Comments: FC<{ projectId: string; cw: string; onChange: () => void }> = ({ projectId, cw: w, onChange }) => {
   const { data, mutate } = useAiComments(projectId);
   const api = useAiApi();
   const toaster = useToaster();
@@ -51,11 +60,27 @@ const Comments: FC<{ projectId: string; onChange: () => void }> = ({ projectId, 
     setBusy(false);
   };
 
+  const fresh = (data || []).filter((c) => inCommentWindow(c.createdAt, w)).length;
   return (
-    <Fieldset legend={`Bình luận${data?.length ? ` · ${data.length}` : ''}`}>
-      {data?.map((c) => (
-        <div key={c.id} className="bg-newBgColor rounded-[8px] px-[10px] py-[8px] text-[13px]">
+    <Fieldset
+      legend={`Bình luận${data?.length ? ` · ${data.length}` : ''}${
+        fresh ? ` (${fresh} trong ${commentWindowName(w).toLowerCase()})` : ''
+      }`}
+    >
+      {data?.map((c) => {
+        const isNew = inCommentWindow(c.createdAt, w);
+        return (
+        <div
+          key={c.id}
+          className={clsx(
+            'bg-newBgColor rounded-[8px] px-[10px] py-[8px] text-[13px]',
+            isNew && 'border-s-[3px] border-s-[#FF5A52]'
+          )}
+        >
           <div className="flex items-center gap-[8px] text-[11.5px] text-textItemBlur">
+            {isNew && (
+              <span className="text-[10.5px] font-[700] px-[6px] rounded-full bg-[#FF5A52] text-white">mới</span>
+            )}
             <b className="text-textColor">{c.author}</b>
             <span>{new Date(c.createdAt).toLocaleString('vi-VN')}</span>
             <span className="flex-1" />
@@ -75,7 +100,8 @@ const Comments: FC<{ projectId: string; onChange: () => void }> = ({ projectId, 
           </div>
           <div className="whitespace-pre-wrap break-words">{c.content}</div>
         </div>
-      ))}
+        );
+      })}
       <textarea
         aria-label="Viết bình luận"
         rows={3}
@@ -115,7 +141,8 @@ export const AiEditorSheet: FC<{
   onSet: (id: string, body: Partial<AiProject>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onComment: () => void;
-}> = ({ config, projects, id, preset = {}, errMsg = '', onClose, onCreate, onSet, onDelete, onComment }) => {
+  cmtWindow?: string;
+}> = ({ config, projects, id, preset = {}, errMsg = '', onClose, onCreate, onSet, onDelete, onComment, cmtWindow = RECENT }) => {
   const uid = useId();
   const base = id ? projects.find((p) => p.id === id) || null : null;
   // Khởi tạo form đúng 1 lần khi mở sheet (sheet được mount lại cho mỗi thẻ).
@@ -307,7 +334,7 @@ export const AiEditorSheet: FC<{
         </div>
       </form>
 
-      {base && <Comments projectId={base.id} onChange={onComment} />}
+      {base && <Comments projectId={base.id} cw={cmtWindow} onChange={onComment} />}
 
       <datalist id={L.people}>
         {people.map((p) => (

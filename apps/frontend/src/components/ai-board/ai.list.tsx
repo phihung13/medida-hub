@@ -3,7 +3,7 @@
 import { FC, Fragment, useState } from 'react';
 import { fmt, sevOf } from '@gitroom/frontend/components/media-board/logic';
 import { ExtLink, Pill, btnCls } from '@gitroom/frontend/components/media-board/ui';
-import { AiConfig, AiProject } from '@gitroom/helpers/utils/ai-board.logic';
+import { AiConfig, AiProject, RECENT, commentWindowName, commentsIn } from '@gitroom/helpers/utils/ai-board.logic';
 import { aiAlerts, projectUrl } from './ai.kanban';
 
 // Danh sách dự án — CHÉP NGUYÊN khung media-board/list.tsx (nhóm, sắp xếp theo
@@ -30,14 +30,19 @@ export const AiListView: FC<{
   loaded: boolean;
   onOpen: (id: string) => void;
   onCsv: () => void;
-}> = ({ config, list, loaded, onOpen, onCsv }) => {
+  cmtWindow?: string;
+}> = ({ config, list, loaded, onOpen, onCsv, cmtWindow = RECENT }) => {
   const [showDone, setShowDone] = useState(false);
   const [sortKey, setSortKey] = useState('requiredDate');
   const [sortDir, setSortDir] = useState(1);
   const stageOf = (p: AiProject) => config.stages.find((s) => s.id === p.status);
 
   const rows = list.filter((p) => showDone || !stageOf(p)?.done);
-  const val = (p: AiProject, k: string) => (k === 'comments' ? String(p.commentCount || 0).padStart(4, '0') : String((p as any)[k] || ''));
+  // Cột Bình luận xếp theo số bình luận mới (khung đang xem) trước, rồi tổng số.
+  const val = (p: AiProject, k: string) =>
+    k === 'comments'
+      ? String(commentsIn(p, cmtWindow)).padStart(4, '0') + String(p.commentCount || 0).padStart(4, '0')
+      : String((p as any)[k] || '');
   rows.sort(
     (a, b) =>
       (val(a, sortKey) || '~').localeCompare(val(b, sortKey) || '~', 'vi', { numeric: true }) * sortDir || a.name.localeCompare(b.name, 'vi')
@@ -103,6 +108,7 @@ export const AiListView: FC<{
                     {items.map((p) => {
                       const sv = sevOf(aiAlerts(p, st));
                       const url = projectUrl(p.domain);
+                      const fresh = commentsIn(p, cmtWindow);
                       return (
                         <tr
                           key={p.id}
@@ -123,6 +129,14 @@ export const AiListView: FC<{
                             <Pill sev={sv || (st?.done ? 'green' : '')}>{st?.name || p.status}</Pill>
                           </td>
                           <td className={`${cell} text-textItemBlur`}>
+                            {fresh > 0 && (
+                              <span
+                                title={`${fresh} bình luận trong ${commentWindowName(cmtWindow).toLowerCase()}`}
+                                className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-[4px] me-[6px] rounded-full bg-[#FF5A52] text-white text-[10.5px] font-[700] tabular-nums"
+                              >
+                                {fresh}
+                              </span>
+                            )}
                             {p.lastComment ? `${p.commentCount} · ${p.lastComment.author}: ${p.lastComment.content}` : ''}
                           </td>
                         </tr>

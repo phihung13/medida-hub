@@ -80,6 +80,15 @@ export class AiBoardRepository {
     });
   }
 
+  // Thời điểm mọi bình luận (để đếm bình luận theo tuần trên thẻ).
+  listCommentDates(orgId: string) {
+    return this._comment.model.aiProjectComment.findMany({
+      where: { organizationId: orgId },
+      orderBy: { createdAt: 'desc' },
+      select: { projectId: true, createdAt: true },
+    });
+  }
+
   // Bình luận nạp từ sheet không gắn tài khoản (userId null).
   listImportedComments(orgId: string) {
     return this._comment.model.aiProjectComment.findMany({
