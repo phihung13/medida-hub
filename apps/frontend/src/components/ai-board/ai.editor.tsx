@@ -16,13 +16,15 @@ import {
   checkAiLimit,
   commentWindowName,
   inCommentWindow,
+  weekOf,
 } from '@gitroom/helpers/utils/ai-board.logic';
 import { useAiApi, useAiComments } from './ai-board.hooks';
 
 // ============================================================================
 //  Khung sửa dự án — CHÉP NGUYÊN khung media-board/editor.sheet.tsx (nhóm
 //  Fieldset, ô hộp gợi ý tính hạn, nút xoá bấm 2 lần, Huỷ / Lưu thay đổi),
-//  thêm phần Bình luận bên dưới.
+//  thêm phần Bình luận ở đầu (mới nhất trên cùng). Ô Ghi chú cũ đã gộp vào
+//  bình luận: mỗi cập nhật là một bình luận có người viết + ngày.
 // ============================================================================
 
 type Form = {
@@ -39,13 +41,20 @@ type Form = {
 
 const s = (v: any) => (v === undefined || v === null ? '' : String(v));
 
-// Bình luận nằm trong khung đang xem (mặc định 7 ngày qua) được tô đỏ + nhãn "mới".
-const Comments: FC<{ projectId: string; cw: string; onChange: () => void }> = ({ projectId, cw: w, onChange }) => {
+// Bình luận mới nhất trên cùng, mỗi cái ghi tên tuần; cái nằm trong khung đang
+// xem (mặc định 7 ngày qua) được tô đỏ + nhãn "mới". Ô viết nằm trên danh sách;
+// bấm "Lưu thay đổi" khi còn chữ trong ô thì bình luận cũng được gửi.
+const Comments: FC<{
+  projectId: string;
+  cw: string;
+  text: string;
+  setText: (v: string) => void;
+  onChange: () => void;
+}> = ({ projectId, cw: w, text, setText, onChange }) => {
   const { data, mutate } = useAiComments(projectId);
   const api = useAiApi();
   const toaster = useToaster();
   const user = useUser();
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
   const run = async (work: () => Promise<unknown>) => {
@@ -60,52 +69,18 @@ const Comments: FC<{ projectId: string; cw: string; onChange: () => void }> = ({
     setBusy(false);
   };
 
-  const fresh = (data || []).filter((c) => inCommentWindow(c.createdAt, w)).length;
+  const list = [...(data || [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const fresh = list.filter((c) => inCommentWindow(c.createdAt, w)).length;
   return (
     <Fieldset
-      legend={`Bình luận${data?.length ? ` · ${data.length}` : ''}${
+      legend={`Bình luận${list.length ? ` · ${list.length}` : ''}${
         fresh ? ` (${fresh} trong ${commentWindowName(w).toLowerCase()})` : ''
       }`}
     >
-      {data?.map((c) => {
-        const isNew = inCommentWindow(c.createdAt, w);
-        return (
-        <div
-          key={c.id}
-          className={clsx(
-            'bg-newBgColor rounded-[8px] px-[10px] py-[8px] text-[13px]',
-            isNew && 'border-s-[3px] border-s-[#FF5A52]'
-          )}
-        >
-          <div className="flex items-center gap-[8px] text-[11.5px] text-textItemBlur">
-            {isNew && (
-              <span className="text-[10.5px] font-[700] px-[6px] rounded-full bg-[#FF5A52] text-white">mới</span>
-            )}
-            <b className="text-textColor">{c.author}</b>
-            <span>{new Date(c.createdAt).toLocaleString('vi-VN')}</span>
-            <span className="flex-1" />
-            {c.userId === user?.id && (
-              <button
-                type="button"
-                className="hover:text-[#FF5A52]"
-                disabled={busy}
-                onClick={async () => {
-                  if (!(await deleteDialog('Xoá bình luận này?', 'Xoá', 'Xoá bình luận', 'Huỷ'))) return;
-                  run(() => api(`/comments/${c.id}`, 'DELETE'));
-                }}
-              >
-                Xoá
-              </button>
-            )}
-          </div>
-          <div className="whitespace-pre-wrap break-words">{c.content}</div>
-        </div>
-        );
-      })}
       <textarea
         aria-label="Viết bình luận"
         rows={3}
-        placeholder="Viết bình luận, cập nhật tiến độ…"
+        placeholder="Cập nhật tiến độ tuần này, việc cần làm, vướng mắc…"
         className={clsx(inputCls, 'h-auto py-[7px]')}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -126,6 +101,43 @@ const Comments: FC<{ projectId: string; cw: string; onChange: () => void }> = ({
           Gửi bình luận
         </button>
       </div>
+      {!list.length && <div className="text-[12px] text-textItemBlur">Chưa có bình luận.</div>}
+      {list.map((c) => {
+        const isNew = inCommentWindow(c.createdAt, w);
+        return (
+          <div
+            key={c.id}
+            className={clsx(
+              'bg-newBgColor rounded-[8px] px-[10px] py-[8px] text-[13px]',
+              isNew && 'border-s-[3px] border-s-[#FF5A52]'
+            )}
+          >
+            <div className="flex flex-wrap items-center gap-x-[8px] text-[11.5px] text-textItemBlur">
+              {isNew && (
+                <span className="text-[10.5px] font-[700] px-[6px] rounded-full bg-[#FF5A52] text-white">mới</span>
+              )}
+              <b className="text-textColor">{c.author}</b>
+              <span>{new Date(c.createdAt).toLocaleString('vi-VN')}</span>
+              <span>· {commentWindowName(weekOf(c.createdAt))}</span>
+              <span className="flex-1" />
+              {c.userId === user?.id && (
+                <button
+                  type="button"
+                  className="hover:text-[#FF5A52]"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!(await deleteDialog('Xoá bình luận này?', 'Xoá', 'Xoá bình luận', 'Huỷ'))) return;
+                    run(() => api(`/comments/${c.id}`, 'DELETE'));
+                  }}
+                >
+                  Xoá
+                </button>
+              )}
+            </div>
+            <div className="whitespace-pre-wrap break-words">{c.content}</div>
+          </div>
+        );
+      })}
     </Fieldset>
   );
 };
@@ -157,12 +169,13 @@ export const AiEditorSheet: FC<{
       durationWeeks: s(c.durationWeeks),
       requiredDate: s(c.requiredDate),
       status: s(c.status),
-      notes: s(c.notes),
+      notes: '',
     };
   });
   const [err, setErr] = useState(errMsg);
   const [saving, setSaving] = useState(false);
   const [armed, setArmed] = useState(false);
+  const api = useAiApi();
   const errRef = useRef<HTMLDivElement>(null);
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -222,8 +235,17 @@ export const AiEditorSheet: FC<{
     if (limitErr) return fail(limitErr);
     setSaving(true);
     try {
-      if (base) await onSet(base.id, d);
-      else await onCreate(d);
+      if (base) {
+        // Chữ còn trong ô bình luận thì gửi luôn, không để mất khi bấm Lưu.
+        if (f.notes.trim()) {
+          await api(`/projects/${base.id}/comments`, 'POST', { content: f.notes });
+          setF((p) => ({ ...p, notes: '' }));
+          onComment();
+        }
+        const rest = { ...d };
+        delete rest.notes;
+        await onSet(base.id, rest);
+      } else await onCreate(d);
     } catch (er: any) {
       setSaving(false);
       fail(er?.message || 'Chưa lưu được, thử lại sau ít giây.');
@@ -242,6 +264,16 @@ export const AiEditorSheet: FC<{
         <div ref={errRef}>
           {err && <div className="bg-[#FF5A52]/15 text-[#FF5A52] rounded-[6px] px-[11px] py-[9px] text-[13px] font-[600]">{err}</div>}
         </div>
+
+        {base && (
+          <Comments
+            projectId={base.id}
+            cw={cmtWindow}
+            text={f.notes}
+            setText={(v) => setF((p) => ({ ...p, notes: v }))}
+            onChange={onComment}
+          />
+        )}
 
         <Fieldset legend="Dự án">
           <Field label="Tên dự án" htmlFor={fid('name')}>
@@ -314,9 +346,11 @@ export const AiEditorSheet: FC<{
         ) : (
           capHint && <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">{capHint}</div>
         )}
-        <Field label="Ghi chú" htmlFor={fid('notes')}>
-          <textarea id={fid('notes')} rows={4} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.notes} onChange={set('notes')} placeholder="Tình trạng hiện tại. Mỗi lần sửa ghi chú rồi Lưu, hub ghi thêm 1 bình luận có tên + ngày." />
-        </Field>
+        {!base && (
+          <Field label="Bình luận đầu tiên" htmlFor={fid('notes')} help="Tình trạng, việc tuần này — lưu thành bình luận có tên + ngày.">
+            <textarea id={fid('notes')} rows={3} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.notes} onChange={set('notes')} />
+          </Field>
+        )}
 
         <div className="flex flex-wrap gap-[8px] justify-end">
           {base && (
@@ -333,8 +367,6 @@ export const AiEditorSheet: FC<{
           </button>
         </div>
       </form>
-
-      {base && <Comments projectId={base.id} cw={cmtWindow} onChange={onComment} />}
 
       <datalist id={L.people}>
         {people.map((p) => (

@@ -18,10 +18,8 @@ const pickFields = (body: Record<string, any>) => {
   return out;
 };
 
-// Ghi chú là một ô ghi đè (không người viết, không ngày). Mỗi lần ghi chú đổi,
-// lưu thêm một bình luận mang tiền tố này để có lịch sử + chấm đỏ theo tuần.
-export const NOTE_PREFIX = '📝 Ghi chú: ';
-
+// Ô Ghi chú cũ nay là bình luận: `notes` gửi lên (web lúc tạo dự án, MCP `save`)
+// được lưu thành một bình luận, không giữ trong dữ liệu dự án nữa.
 type Author = { userId: string | null; author: string };
 
 @Injectable()
@@ -46,30 +44,31 @@ export class AiBoardService {
     return next;
   }
 
-  // Ghi chú viết trước khi có cơ chế trên: chuyển thành bình luận một lần, lấy
-  // ngày = lần sửa cuối của dự án. Chạy một lần mỗi org cho mỗi lần khởi động.
+  // Ghi chú có từ trước: chuyển thành bình luận (người viết = PIC, ngày = lần sửa
+  // cuối của dự án) rồi xoá khỏi dự án. Chạy một lần mỗi org sau mỗi lần khởi động.
   private _notesDone = new Map<string, Promise<void>>();
-  private backfillNotes(orgId: string) {
+  private moveNotes(orgId: string) {
     if (!this._notesDone.has(orgId)) {
       this._notesDone.set(
         orgId,
         (async () => {
-          const [rows, logged] = await Promise.all([
-            this._repository.listProjects(orgId),
-            this._repository.listNoteComments(orgId, NOTE_PREFIX),
-          ]);
-          const has = new Set(logged.map((c) => c.projectId));
-          const add = rows
-            .map((r) => ({ r, notes: String((r.data as any)?.notes || '').trim() }))
-            .filter(({ r, notes }) => notes && !has.has(r.id))
-            .map(({ r, notes }) => ({
-              organizationId: orgId,
-              projectId: r.id,
-              author: String((r.data as any)?.pic || '').trim() || 'Ghi chú',
-              content: NOTE_PREFIX + notes,
-              createdAt: r.updatedAt,
-            }));
-          if (add.length) await this._repository.createComments(add);
+          for (const r of await this._repository.listProjects(orgId)) {
+            const { notes, ...rest } = (r.data || {}) as Record<string, any>;
+            const text = String(notes || '').trim();
+            if (notes === undefined) continue;
+            if (text && !r.comments.some((c) => c.content === text)) {
+              await this._repository.createComments([
+                {
+                  organizationId: orgId,
+                  projectId: r.id,
+                  author: String(rest.pic || '').trim() || 'Ghi chú',
+                  content: text.slice(0, 5000),
+                  createdAt: r.updatedAt,
+                },
+              ]);
+            }
+            await this._repository.updateProject(orgId, r.id, r.status, rest);
+          }
         })().catch((e) => {
           this._notesDone.delete(orgId);
           throw e;
@@ -80,7 +79,7 @@ export class AiBoardService {
   }
 
   async listProjects(orgId: string): Promise<AiProject[]> {
-    await this.backfillNotes(orgId);
+    await this.moveNotes(orgId);
     const [rows, dates] = await Promise.all([
       this._repository.listProjects(orgId),
       this._repository.listCommentDates(orgId),
@@ -118,7 +117,8 @@ export class AiBoardService {
     if (!config.stages.some((s) => s.id === status)) {
       throw new BadRequestException(`Cột “${status}” không có.`);
     }
-    const data = { ...(base ? pickFields(base) : {}), ...pickFields(body) };
+    const all: Record<string, string> = { ...(base ? pickFields(base) : {}), ...pickFields(body) };
+    const { notes, ...data } = all;
     if (!data.name) {
       throw new BadRequestException('Dự án cần có tên.');
     }
@@ -137,8 +137,8 @@ export class AiBoardService {
     } else {
       await this._repository.updateProject(orgId, pid, status, data);
     }
-    if (data.notes && data.notes !== String(base?.notes || '').trim()) {
-      await this._repository.createComment(orgId, pid, by.userId, by.author, (NOTE_PREFIX + data.notes).slice(0, 5000));
+    if (notes) {
+      await this._repository.createComment(orgId, pid, by.userId, by.author, notes.slice(0, 5000));
     }
     return { ...data, id: pid, status };
   }

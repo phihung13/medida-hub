@@ -89,14 +89,6 @@ export class AiBoardRepository {
     });
   }
 
-  // Bình luận sinh ra từ ô Ghi chú (để không chuyển trùng ghi chú cũ).
-  listNoteComments(orgId: string, prefix: string) {
-    return this._comment.model.aiProjectComment.findMany({
-      where: { organizationId: orgId, content: { startsWith: prefix } },
-      select: { projectId: true },
-    });
-  }
-
   // Bình luận nạp từ sheet không gắn tài khoản (userId null).
   listImportedComments(orgId: string) {
     return this._comment.model.aiProjectComment.findMany({

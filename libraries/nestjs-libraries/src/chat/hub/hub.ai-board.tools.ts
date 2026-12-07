@@ -47,7 +47,7 @@ export class HubAiBoardTools implements HubToolGroup {
           startDate: z.string().optional().describe('Ngày bắt đầu YYYY-MM-DD'),
           durationWeeks: z.string().optional().describe('Số tuần'),
           requiredDate: z.string().optional().describe('Hạn YYYY-MM-DD'),
-          notes: z.string().optional(),
+          notes: z.string().optional().describe('Nếu có: lưu thành một bình luận mới (Agent MCP) — dự án không còn ô ghi chú riêng'),
         }),
         run: async ({ id, ...body }, org) => this._board.saveProject(org.id, id || null, body),
       }),

@@ -27,7 +27,7 @@ export interface AiProject {
   startDate?: string; // YYYY-MM-DD
   durationWeeks?: string;
   requiredDate?: string; // YYYY-MM-DD
-  notes?: string;
+  notes?: string; // chỉ gửi lên: thành bình luận mới, không lưu trong dự án
   commentCount?: number;
   lastComment?: { author: string; content: string } | null;
   commentDates?: string[]; // thời điểm mọi bình luận (ISO, mới nhất trước)
