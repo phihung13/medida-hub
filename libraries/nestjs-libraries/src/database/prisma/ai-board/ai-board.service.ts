@@ -18,6 +18,12 @@ const pickFields = (body: Record<string, any>) => {
   return out;
 };
 
+// Ghi chú là một ô ghi đè (không người viết, không ngày). Mỗi lần ghi chú đổi,
+// lưu thêm một bình luận mang tiền tố này để có lịch sử + chấm đỏ theo tuần.
+export const NOTE_PREFIX = '📝 Ghi chú: ';
+
+type Author = { userId: string | null; author: string };
+
 @Injectable()
 export class AiBoardService {
   constructor(private _repository: AiBoardRepository) {}
@@ -40,7 +46,41 @@ export class AiBoardService {
     return next;
   }
 
+  // Ghi chú viết trước khi có cơ chế trên: chuyển thành bình luận một lần, lấy
+  // ngày = lần sửa cuối của dự án. Chạy một lần mỗi org cho mỗi lần khởi động.
+  private _notesDone = new Map<string, Promise<void>>();
+  private backfillNotes(orgId: string) {
+    if (!this._notesDone.has(orgId)) {
+      this._notesDone.set(
+        orgId,
+        (async () => {
+          const [rows, logged] = await Promise.all([
+            this._repository.listProjects(orgId),
+            this._repository.listNoteComments(orgId, NOTE_PREFIX),
+          ]);
+          const has = new Set(logged.map((c) => c.projectId));
+          const add = rows
+            .map((r) => ({ r, notes: String((r.data as any)?.notes || '').trim() }))
+            .filter(({ r, notes }) => notes && !has.has(r.id))
+            .map(({ r, notes }) => ({
+              organizationId: orgId,
+              projectId: r.id,
+              author: String((r.data as any)?.pic || '').trim() || 'Ghi chú',
+              content: NOTE_PREFIX + notes,
+              createdAt: r.updatedAt,
+            }));
+          if (add.length) await this._repository.createComments(add);
+        })().catch((e) => {
+          this._notesDone.delete(orgId);
+          throw e;
+        })
+      );
+    }
+    return this._notesDone.get(orgId)!;
+  }
+
   async listProjects(orgId: string): Promise<AiProject[]> {
+    await this.backfillNotes(orgId);
     const [rows, dates] = await Promise.all([
       this._repository.listProjects(orgId),
       this._repository.listCommentDates(orgId),
@@ -63,7 +103,12 @@ export class AiBoardService {
   }
 
   // id = null → thêm mới; có id → sửa một phần (gồm cả chuyển cột).
-  async saveProject(orgId: string, id: string | null, body: Record<string, any>) {
+  async saveProject(
+    orgId: string,
+    id: string | null,
+    body: Record<string, any>,
+    by: Author = { userId: null, author: 'Agent MCP' }
+  ) {
     const [config, projects] = await Promise.all([this.getConfig(orgId), this.listProjects(orgId)]);
     const base = id ? projects.find((p) => p.id === id) : undefined;
     if (id && !base) {
@@ -86,12 +131,16 @@ export class AiBoardService {
     if (full) {
       throw new BadRequestException(full);
     }
-    if (!base) {
-      const row = await this._repository.createProject(orgId, status, data);
-      return { ...data, id: row.id, status };
+    let pid = base?.id;
+    if (!pid) {
+      pid = (await this._repository.createProject(orgId, status, data)).id;
+    } else {
+      await this._repository.updateProject(orgId, pid, status, data);
     }
-    await this._repository.updateProject(orgId, base.id, status, data);
-    return { ...data, id: base.id, status };
+    if (data.notes && data.notes !== String(base?.notes || '').trim()) {
+      await this._repository.createComment(orgId, pid, by.userId, by.author, (NOTE_PREFIX + data.notes).slice(0, 5000));
+    }
+    return { ...data, id: pid, status };
   }
 
   async deleteProject(orgId: string, id: string) {

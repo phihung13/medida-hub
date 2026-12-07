@@ -315,7 +315,7 @@ export const AiEditorSheet: FC<{
           capHint && <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">{capHint}</div>
         )}
         <Field label="Ghi chú" htmlFor={fid('notes')}>
-          <textarea id={fid('notes')} rows={4} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.notes} onChange={set('notes')} />
+          <textarea id={fid('notes')} rows={4} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.notes} onChange={set('notes')} placeholder="Tình trạng hiện tại. Mỗi lần sửa ghi chú rồi Lưu, hub ghi thêm 1 bình luận có tên + ngày." />
         </Field>
 
         <div className="flex flex-wrap gap-[8px] justify-end">
