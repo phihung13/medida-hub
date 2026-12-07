@@ -7,7 +7,16 @@ import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.p
 import { Alert, diffDays, fmt, safeUrl, sevOf, today } from '@gitroom/frontend/components/media-board/logic';
 import { CardList } from '@gitroom/frontend/components/media-board/board.kanban';
 import { AlertList, ExtLink, btnCls, inputCls } from '@gitroom/frontend/components/media-board/ui';
-import { AiConfig, AiProject, AiStage, addWeeks, checkAiLimit } from '@gitroom/helpers/utils/ai-board.logic';
+import {
+  AiConfig,
+  AiProject,
+  AiStage,
+  RECENT,
+  addWeeks,
+  checkAiLimit,
+  commentWindowName,
+  commentsIn,
+} from '@gitroom/helpers/utils/ai-board.logic';
 
 // ============================================================================
 //  Kanban Bảng dự án team AI — CHÉP NGUYÊN khung media-board/board.kanban.tsx
@@ -168,9 +177,10 @@ const Card: FC<{
   stages: AiStage[];
   compact: boolean;
   alt: boolean;
+  cw: string;
   onOpen: (id: string) => void;
   onMove: (p: AiProject, status: string) => void;
-}> = ({ p, stage, stages, compact, alt, onOpen, onMove }) => {
+}> = ({ p, stage, stages, compact, alt, cw, onOpen, onMove }) => {
   const ref = useRef<HTMLElement>(null);
   const [{ dragging }, drag] = useDrag(
     () => ({
@@ -188,6 +198,7 @@ const Card: FC<{
   const reds = a.filter((x) => x[0] === 'red').length;
   const url = projectUrl(p.domain);
   const auto = addWeeks(p.startDate, p.durationWeeks);
+  const fresh = commentsIn(p, cw);
   return (
     <article
       ref={ref}
@@ -209,6 +220,15 @@ const Card: FC<{
         dragging && 'opacity-40'
       )}
     >
+      {fresh > 0 && (
+        <span
+          title={`${fresh} bình luận trong ${commentWindowName(cw).toLowerCase()}`}
+          aria-label={`${fresh} bình luận mới`}
+          className="absolute -top-[7px] -start-[7px] z-[1] min-w-[20px] h-[20px] px-[5px] rounded-full bg-[#FF5A52] text-white text-[11px] font-[700] leading-none inline-flex items-center justify-center shadow-sm tabular-nums"
+        >
+          {fresh}
+        </span>
+      )}
       <div className="absolute end-[8px] top-[7px] flex gap-[4px]">
         {next && (
           <button
@@ -261,7 +281,10 @@ const Card: FC<{
         <>
           <div className="flex flex-wrap gap-x-[10px] gap-y-[4px] text-[12px] text-textItemBlur">
             <span>Phụ trách: {p.pic || '—'}</span>
-            <span>Bình luận: {p.commentCount || 0}</span>
+            <span>
+              Bình luận: {p.commentCount || 0}
+              {fresh > 0 && <b className="text-[#FF5A52] font-[700]"> · {fresh} mới</b>}
+            </span>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-[8px] gap-y-[1px] text-[12px] m-0">
             <dt className="text-textItemBlur">Bắt đầu</dt>
@@ -384,12 +407,13 @@ const Column: FC<{
   compact: boolean;
   collapsed: boolean;
   preset: Partial<AiProject>;
+  cw: string;
   onToggle: () => void;
   onOpen: (id: string) => void;
   onMove: (p: AiProject, status: string) => void;
   onAdd: (preset: Partial<AiProject>) => Promise<QuickAddResult>;
   onFull: (preset: Partial<AiProject>) => void;
-}> = ({ index, stage, items, empty, config, projects, compact, collapsed, preset, onToggle, onOpen, onMove, onAdd, onFull }) => {
+}> = ({ index, stage, items, empty, config, projects, compact, collapsed, preset, cw, onToggle, onOpen, onMove, onAdd, onFull }) => {
   const ref = useRef<HTMLElement>(null);
   const [adding, setAdding] = useState(false);
   const [{ over, blocked }, drop] = useDrop(
@@ -413,6 +437,8 @@ const Column: FC<{
   );
   drop(ref);
   const reds = items.filter((p) => sevOf(aiAlerts(p, stage)) === 'red').length;
+  const freshCards = items.filter((p) => commentsIn(p, cw) > 0).length;
+  const freshTitle = `${freshCards} dự án có bình luận trong ${commentWindowName(cw).toLowerCase()}`;
   const hint = stage.limited
     ? `Tối đa ${config.limit} dự án cùng lúc${config.limitScope === 'team' ? ' cho cả team' : '/người'}`
     : stage.done
@@ -435,6 +461,11 @@ const Column: FC<{
         <span className="w-[8px] h-[8px] rounded-full" style={{ background: stage.color }} />
         <span className="font-mono text-[12px] text-textItemBlur">{items.length}</span>
         {reds > 0 && <span className="text-[10.5px] font-[700] text-[#FF5A52]">{reds}!</span>}
+        {freshCards > 0 && (
+          <span title={freshTitle} className="min-w-[18px] h-[18px] px-[4px] rounded-full bg-[#FF5A52] text-white text-[10.5px] font-[700] inline-flex items-center justify-center">
+            {freshCards}
+          </span>
+        )}
         <span className="[writing-mode:vertical-rl] rotate-180 text-[12px] font-[700] uppercase tracking-[.04em] whitespace-nowrap">
           {stage.name}
         </span>
@@ -459,6 +490,11 @@ const Column: FC<{
         {reds > 0 && (
           <span title={`${reds} thẻ có cảnh báo đỏ`} className="text-[10.5px] font-[700] px-[6px] rounded-full bg-[#FF5A52]/15 text-[#FF5A52] shrink-0">
             {reds} đỏ
+          </span>
+        )}
+        {freshCards > 0 && (
+          <span title={freshTitle} className="text-[10.5px] font-[700] px-[6px] rounded-full bg-[#FF5A52] text-white shrink-0">
+            💬 {freshCards}
           </span>
         )}
         <span className="flex-1" />
@@ -509,6 +545,7 @@ const Column: FC<{
                 stages={config.stages}
                 compact={compact}
                 alt={(index + i) % 2 === 1}
+                cw={cw}
                 onOpen={onOpen}
                 onMove={onMove}
               />
@@ -528,11 +565,12 @@ export const AiKanbanView: FC<{
   list: AiProject[];
   loaded: boolean;
   basePreset: Partial<AiProject>;
+  cmtWindow?: string; // khung đếm chấm đỏ bình luận: '7d' hoặc mốc tuần
   onOpen: (id: string) => void;
   onMove: (p: AiProject, status: string) => void;
   onAdd: (preset: Partial<AiProject>) => Promise<QuickAddResult>;
   onFull: (preset: Partial<AiProject>) => void;
-}> = ({ config, projects, list, loaded, basePreset, onOpen, onMove, onAdd, onFull }) => {
+}> = ({ config, projects, list, loaded, basePreset, cmtWindow = RECENT, onOpen, onMove, onAdd, onFull }) => {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   useEffect(() => setPrefs(loadPrefs()), []);
   const update = (p: Partial<Prefs>) =>
@@ -586,6 +624,7 @@ export const AiKanbanView: FC<{
               compact={prefs.compact}
               collapsed={prefs.collapsed.includes(s.id)}
               preset={lanePreset(lane)}
+              cw={cmtWindow}
               onToggle={() => toggleCol(s.id)}
               onOpen={onOpen}
               onMove={onMove}

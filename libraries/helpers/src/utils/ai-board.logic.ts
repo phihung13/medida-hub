@@ -30,6 +30,7 @@ export interface AiProject {
   notes?: string;
   commentCount?: number;
   lastComment?: { author: string; content: string } | null;
+  commentDates?: string[]; // thời điểm mọi bình luận (ISO, mới nhất trước)
 }
 
 export interface AiComment {
@@ -50,6 +51,37 @@ export const PROJECT_FIELDS = [
   'requiredDate',
   'notes',
 ] as const;
+
+// ---- Bình luận theo tuần: tuần tính thứ 2 → chủ nhật, giờ Việt Nam (GMT+7) ----
+const VN_MS = 7 * 3600e3;
+const DAY_MS = 86400e3;
+const dm = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+
+// Mốc tuần (YYYY-MM-DD của thứ 2) chứa thời điểm t.
+export const weekOf = (t: string | number | Date) => {
+  const ms = new Date(t).getTime() + VN_MS;
+  const dow = (new Date(ms).getUTCDay() + 6) % 7; // 0 = thứ 2
+  return new Date(ms - dow * DAY_MS).toISOString().slice(0, 10);
+};
+
+// "30/11–06/12"
+export const weekRange = (wk: string) => {
+  const a = new Date(wk + 'T00:00:00Z');
+  return `${dm(a)}–${dm(new Date(a.getTime() + 6 * DAY_MS))}`;
+};
+
+// Khung xem bình luận: '7d' = 7 ngày qua, còn lại là mốc tuần (weekOf).
+export const RECENT = '7d';
+export const inCommentWindow = (iso: string, w: string, now = Date.now()) =>
+  w === RECENT ? now - new Date(iso).getTime() <= 7 * DAY_MS : weekOf(iso) === w;
+export const commentsIn = (p: AiProject, w: string, now = Date.now()) =>
+  (p.commentDates || []).filter((x) => inCommentWindow(x, w, now)).length;
+export const commentWindowName = (w: string, now = Date.now()) => {
+  if (w === RECENT) return '7 ngày qua';
+  const cur = weekOf(now);
+  const prev = weekOf(now - 7 * DAY_MS);
+  return `${w === cur ? 'Tuần này' : w === prev ? 'Tuần trước' : 'Tuần'} ${weekRange(w)}`;
+};
 
 // Hạn gợi ý = ngày bắt đầu + số tuần ('' nếu thiếu).
 export const addWeeks = (start?: string, weeks?: string) => {

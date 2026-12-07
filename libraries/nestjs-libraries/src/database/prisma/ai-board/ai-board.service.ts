@@ -41,7 +41,16 @@ export class AiBoardService {
   }
 
   async listProjects(orgId: string): Promise<AiProject[]> {
-    return (await this._repository.listProjects(orgId)).map((row) => ({
+    const [rows, dates] = await Promise.all([
+      this._repository.listProjects(orgId),
+      this._repository.listCommentDates(orgId),
+    ]);
+    const datesOf = new Map<string, string[]>();
+    for (const c of dates) {
+      if (!datesOf.has(c.projectId)) datesOf.set(c.projectId, []);
+      datesOf.get(c.projectId)!.push(c.createdAt.toISOString());
+    }
+    return rows.map((row) => ({
       ...(row.data as any),
       id: row.id,
       status: row.status,
@@ -49,6 +58,7 @@ export class AiBoardService {
       lastComment: row.comments[0]
         ? { author: row.comments[0].author, content: row.comments[0].content }
         : null,
+      commentDates: datesOf.get(row.id) || [],
     }));
   }
 

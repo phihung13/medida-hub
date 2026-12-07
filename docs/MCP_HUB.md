@@ -250,6 +250,8 @@ Trên trang có nút **Kết nối agent AI (MCP)** (biểu tượng phích cắ
 
 Bình luận cũ trên sheet "AI Project tracking" (141 tin, 16/08–29/11/2026) chép sẵn ở `ai-board.sheet-comments.ts`. Khi còn tin chưa nạp, trang hiện lời nhắc kèm nút **Nạp bình luận cũ** (`GET`/`POST /ai-board/seed-comments`). Tin được ghép theo tên dự án, giữ người viết và thời điểm gốc, không gắn tài khoản nên không ai xoá được qua giao diện. Bấm lại không nhân đôi vì tin trùng dự án + người viết + thời điểm + nội dung sẽ bị bỏ qua.
 
+Bình luận theo tuần: mỗi dự án trả thêm `commentDates` (thời điểm mọi bình luận, mới nhất trước). Tuần tính thứ 2 → chủ nhật theo giờ Việt Nam (`weekOf` trong `ai-board.logic.ts`). Trên trang, chấm đỏ có số ở góc thẻ = số bình luận trong khung đang xem (mặc định 7 ngày qua); ô lọc "Mọi bình luận" chọn 7 ngày qua / tuần này / tuần trước / tuần cũ, nhãn kèm số dự án; chip "Có bình luận …" bấm để lọc nhanh 7 ngày qua; trong khung sửa thẻ, bình luận thuộc khung đó có nhãn "mới".
+
 ## 4b. Công cụ bổ sung: ảnh, chân bài, hashtag, kênh, viral, tự động hoá, Zalo (15/10/2026)
 
 Quy ước thêm:
