@@ -26,6 +26,17 @@ import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/sa
 import { GenerateAiCaptionDto } from '@gitroom/nestjs-libraries/dtos/media/generate.ai.caption.dto';
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
+import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
+import { HttpException } from '@nestjs/common';
+import { User } from '@prisma/client';
+import {
+  assertFotoOwlUrl,
+  fotoOwlConnect,
+  fotoOwlDisconnect,
+  fotoOwlEvents,
+  fotoOwlPhotos,
+  fotoOwlStatus,
+} from '@gitroom/nestjs-libraries/fotoowl/fotoowl.client';
 
 @ApiTags('Media')
 @Controller('/media')
@@ -35,6 +46,64 @@ export class MediaController {
     private _mediaService: MediaService,
     private _subscriptionService: SubscriptionService
   ) {}
+
+  // ==== Foto Owl: chọn ảnh từ tài khoản Foto Owl → nhập vào thư viện ====
+  // Khai báo TRƯỚC @Delete('/:id') / @Post('/:endpoint') catch-all.
+  @Get('/fotoowl/status')
+  fotoOwlStatus() {
+    return fotoOwlStatus();
+  }
+
+  @Post('/fotoowl/connect')
+  fotoOwlConnect(
+    @GetUserFromRequest() user: User,
+    @Body() body: { refreshToken: string; apiKey?: string }
+  ) {
+    if (!user?.isSuperAdmin) {
+      throw new HttpException('Chỉ quản trị hệ thống mới kết nối Foto Owl.', 403);
+    }
+    return fotoOwlConnect(body?.refreshToken, body?.apiKey);
+  }
+
+  @Post('/fotoowl/disconnect')
+  fotoOwlDisconnect(@GetUserFromRequest() user: User) {
+    if (!user?.isSuperAdmin) {
+      throw new HttpException('Chỉ quản trị hệ thống mới ngắt Foto Owl.', 403);
+    }
+    return fotoOwlDisconnect();
+  }
+
+  @Get('/fotoowl/events')
+  fotoOwlEvents(@Query('search') search: string, @Query('page') page: string) {
+    return fotoOwlEvents(search || '', Number(page) || 0);
+  }
+
+  @Get('/fotoowl/photos')
+  fotoOwlPhotos(
+    @Query('eventId') eventId: string,
+    @Query('search') search: string,
+    @Query('page') page: string
+  ) {
+    return fotoOwlPhotos(eventId, search || '', Number(page) || 0);
+  }
+
+  @Post('/fotoowl/import')
+  async fotoOwlImport(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: { urls: string[] }
+  ) {
+    const urls = (body?.urls || []).slice(0, 30).map(assertFotoOwlUrl);
+    const out: { id: string; path: string; name: string }[] = [];
+    const failed: string[] = [];
+    for (const u of urls) {
+      try {
+        out.push(await this._mediaService.downloadFromUrl(org.id, u));
+      } catch {
+        failed.push(u);
+      }
+    }
+    return { media: out, failed: failed.length };
+  }
 
   @Delete('/:id')
   deleteMedia(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
