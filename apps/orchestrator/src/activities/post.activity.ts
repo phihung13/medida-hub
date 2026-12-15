@@ -1,3 +1,4 @@
+import { postQueue } from '@gitroom/nestjs-libraries/temporal/post.queue';
 import { Injectable } from '@nestjs/common';
 import {
   Activity,
@@ -88,9 +89,7 @@ export class PostActivity {
           signalArgs: [],
           args: [
             {
-              taskQueue: post.integration.providerIdentifier
-                .split('-')[0]
-                .toLowerCase(),
+              taskQueue: postQueue(post.integration.providerIdentifier),
               postId: post.id,
               organizationId: post.organizationId,
             },

@@ -2,7 +2,6 @@
 
 import { FC, ReactNode, useEffect } from 'react';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { initializeSentryClient } from '@gitroom/react/sentry/initialize.sentry.client';
 
 export const SentryComponent: FC<{ children: ReactNode }> = ({ children }) => {
   const { sentryDsn: dsn, environment } = useVariables();
@@ -12,7 +11,10 @@ export const SentryComponent: FC<{ children: ReactNode }> = ({ children }) => {
       return;
     }
 
-    initializeSentryClient(environment, dsn);
+    // Sentry (~0,5 MB JS) chỉ tải khi có DSN.
+    import('@gitroom/react/sentry/initialize.sentry.client').then((m) =>
+      m.initializeSentryClient(environment, dsn)
+    );
   }, [dsn]);
 
   // Always render children - don't block the app
