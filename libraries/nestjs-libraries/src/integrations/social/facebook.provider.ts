@@ -20,6 +20,24 @@ import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 
+// Chờ giữa các lần thử lại khi Facebook lỗi TẠM THỜI (tổng ~100s, dưới hạn 10
+// phút của activity postSocial).
+const TRANSIENT_DELAYS = [10_000, 30_000, 60_000];
+
+// Lỗi phía Facebook, chính họ bảo "thử lại sau": is_transient hoặc mã #2.
+export const isTransientFacebookError = (err: any): boolean => {
+  if (!(err instanceof BadBody)) return false;
+  try {
+    const e = JSON.parse((err.details?.[0] as any)?.json)?.error;
+    return e?.is_transient === true || Number(e?.code) === 2;
+  } catch {
+    return false;
+  }
+};
+
+const sameText = (a?: string, b?: string) =>
+  (a || '').replace(/\s+/g, ' ').trim() === (b || '').replace(/\s+/g, ' ').trim();
+
 @Rules(
   "Facebook posts can be text only, or include photos or a video. If it's a story, it must have at least one attachment (photo or video), and each media is published as a separate story."
 )
@@ -567,6 +585,61 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  // Thử lại khi Facebook lỗi tạm thời. Bước CÔNG KHAI (đăng bài, bình luận) phải
+  // truyền `findExisting`: Facebook có thể báo lỗi dù bài đã lên, nên trước mỗi
+  // lần thử lại phải tìm bài đó; không tìm được (lỗi khi tìm) thì dừng và báo lỗi
+  // gốc, thà báo lỗi còn hơn đăng trùng.
+  private async retryTransient<T>(
+    run: () => Promise<T>,
+    findExisting?: () => Promise<T | undefined>
+  ): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await run();
+      } catch (err) {
+        if (!isTransientFacebookError(err)) throw err;
+        const last = attempt >= TRANSIENT_DELAYS.length;
+        if (last && !findExisting) throw err;
+        await timer(last ? TRANSIENT_DELAYS[0] : TRANSIENT_DELAYS[attempt]);
+        if (findExisting) {
+          let existing: T | undefined;
+          try {
+            existing = await findExisting();
+          } catch {
+            throw err;
+          }
+          if (existing) return existing;
+        }
+        if (last) throw err;
+      }
+    }
+  }
+
+  // Tìm bài/bình luận vừa tạo (cùng nội dung, tạo từ `since` trở đi).
+  private async findRecent(
+    edge: string,
+    accessToken: string,
+    message: string | undefined,
+    since: number,
+    authorId?: string
+  ): Promise<{ id: string; permalink_url: string } | undefined> {
+    const { data } = await (
+      await this.fetch(
+        `https://graph.facebook.com/v20.0/${edge}&fields=id,permalink_url,message,created_time,from&limit=25&access_token=${accessToken}`,
+        undefined,
+        'find recent'
+      )
+    ).json();
+    if (!Array.isArray(data)) throw new Error('Unexpected Facebook response');
+    return data.find(
+      (p: any) =>
+        // created_time tính theo giây; nới 5 giây cho lệch đồng hồ.
+        new Date(p.created_time).getTime() >= since - 5_000 &&
+        sameText(p.message, message) &&
+        (!authorId || !p.from?.id || String(p.from.id) === String(authorId))
+    );
+  }
+
   async post(
     id: string,
     accessToken: string,
@@ -706,51 +779,66 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         ? []
         : await Promise.all(
             firstPost.media.map(async (media) => {
-              const { id: photoId } = await (
-                await this.fetch(
-                  `https://graph.facebook.com/v20.0/${id}/photos?access_token=${accessToken}`,
-                  {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
+              // Ảnh chưa công khai (published: false) nên thử lại không sợ trùng.
+              const { id: photoId } = await this.retryTransient(async () =>
+                (
+                  await this.fetch(
+                    `https://graph.facebook.com/v20.0/${id}/photos?access_token=${accessToken}`,
+                    {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify({
+                        url: media.path,
+                        published: false,
+                      }),
                     },
-                    body: JSON.stringify({
-                      url: media.path,
-                      published: false,
-                    }),
-                  },
-                  'upload images slides'
-                )
-              ).json();
+                    'upload images slides'
+                  )
+                ).json()
+              );
 
               return { media_fbid: photoId };
             })
           );
 
-      const {
-        id: postId,
-        permalink_url,
-        ...all
-      } = await (
-        await this.fetch(
-          `https://graph.facebook.com/v20.0/${id}/feed?access_token=${accessToken}&fields=id,permalink_url`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              ...(uploadPhotos?.length ? { attached_media: uploadPhotos } : {}),
-              ...(firstPost?.settings?.url
-                ? { link: firstPost.settings.url }
-                : {}),
-              message: firstPost.message,
-              published: true,
-            }),
-          },
-          'finalize upload'
-        )
-      ).json();
+      const startedAt = Date.now();
+      const { id: postId, permalink_url } = await this.retryTransient<{
+        id: string;
+        permalink_url: string;
+      }>(
+        async () =>
+          (
+            await this.fetch(
+              `https://graph.facebook.com/v20.0/${id}/feed?access_token=${accessToken}&fields=id,permalink_url`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  ...(uploadPhotos?.length
+                    ? { attached_media: uploadPhotos }
+                    : {}),
+                  ...(firstPost?.settings?.url
+                    ? { link: firstPost.settings.url }
+                    : {}),
+                  message: firstPost.message,
+                  published: true,
+                }),
+              },
+              'finalize upload'
+            )
+          ).json(),
+        () =>
+          this.findRecent(
+            `${id}/published_posts?`,
+            accessToken,
+            firstPost.message,
+            startedAt
+          )
+      );
 
       finalUrl = permalink_url;
       finalId = postId;
@@ -790,24 +878,39 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         ? lastCommentId
         : postId;
 
-    const data = await (
-      await this.fetch(
-        `https://graph.facebook.com/v20.0/${replyToId}/comments?access_token=${accessToken}&fields=id,permalink_url`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            ...(commentPost.media?.length
-              ? { attachment_url: commentPost.media[0].path }
-              : {}),
-            message: commentPost.message,
-          }),
-        },
-        'add comment'
-      )
-    ).json();
+    const startedAt = Date.now();
+    const data = await this.retryTransient<{
+      id: string;
+      permalink_url: string;
+    }>(
+      async () =>
+        (
+          await this.fetch(
+            `https://graph.facebook.com/v20.0/${replyToId}/comments?access_token=${accessToken}&fields=id,permalink_url`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                ...(commentPost.media?.length
+                  ? { attachment_url: commentPost.media[0].path }
+                  : {}),
+                message: commentPost.message,
+              }),
+            },
+            'add comment'
+          )
+        ).json(),
+      () =>
+        this.findRecent(
+          `${replyToId}/comments?order=reverse_chronological`,
+          accessToken,
+          commentPost.message,
+          startedAt,
+          id
+        )
+    );
 
     return [
       {
