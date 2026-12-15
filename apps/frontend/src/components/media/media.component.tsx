@@ -64,6 +64,7 @@ import { useIsMobile } from '@gitroom/frontend/components/new-layout/use.is.mobi
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
 import { MediaFromUrl } from '@gitroom/frontend/components/new-launch/media.from.url';
+import { MediaFromFotoOwl } from '@gitroom/frontend/components/new-launch/media.from.fotoowl';
 import { isVideoPath } from '@gitroom/frontend/components/new-launch/providers/video.only';
 import {
   trackFeature,
@@ -1615,6 +1616,7 @@ export const MultiMediaComponent: FC<{
 
               {/* Dán link Google Drive / URL — server tải về (file lớn tới 5GB) */}
               <MediaFromUrl onMedia={changeMedia} />
+              <MediaFromFotoOwl onMedia={changeMedia} />
 
               {/* Bật/tắt khung xem trước bài đăng (FB collage / lưới) */}
               {!videoOnly && !!currentMedia?.length && currentMedia.length > 1 && (
