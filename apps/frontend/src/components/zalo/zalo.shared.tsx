@@ -38,23 +38,9 @@ export async function bot(path: string, init?: RequestInit, timeoutMs = 15000) {
 // bắt buộc có settings riêng → bài bot đẩy sẽ bị 400, nên chặn ngay từ dropdown.
 export const BOT_SUPPORTED_PROVIDERS = new Set([
   'facebook',
-  'linkedin',
-  'linkedin-page',
   'threads',
-  'mastodon',
-  'bluesky',
-  'telegram',
-  'x',
-  'vk',
   'gmb',
-  'farcaster',
-  'wrapcast',
-  'kick',
-  'twitch',
   'tiktok',
-  'mewe',
-  'nostr',
-  'listmonk',
 ]);
 
 export const isSupportedChannel = (identifier: string) =>
@@ -65,23 +51,9 @@ export const isSupportedChannel = (identifier: string) =>
 // tên khác nền tảng — không có chữ này thì không phân biệt được).
 const PROVIDER_LABELS: Record<string, string> = {
   facebook: 'Facebook',
-  linkedin: 'LinkedIn',
-  'linkedin-page': 'LinkedIn Page',
   threads: 'Threads',
-  mastodon: 'Mastodon',
-  bluesky: 'Bluesky',
-  telegram: 'Telegram',
-  x: 'X',
-  vk: 'VK',
   gmb: 'Google Business',
-  farcaster: 'Farcaster',
-  wrapcast: 'Warpcast',
-  kick: 'Kick',
-  twitch: 'Twitch',
   tiktok: 'TikTok',
-  mewe: 'MeWe',
-  nostr: 'Nostr',
-  listmonk: 'Listmonk',
 };
 
 export const channelLabel = (ch: { name: string; id: string; identifier: string }) => {

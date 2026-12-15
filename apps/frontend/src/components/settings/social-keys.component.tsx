@@ -55,23 +55,6 @@ export const PLATFORM_GUIDES: Record<string, PlatformGuide> = {
     ],
     note: 'Posts are published as an Article on the OA. Requires a VERIFIED Official Account. Access token lasts 1h and refreshes automatically (refresh token ~3 months).',
   },
-  telegram: {
-    name: 'Telegram',
-    icon: '✈️',
-    portal: 'https://t.me/BotFather',
-    portalLabel: 'Open @BotFather',
-    fields: [
-      { env: 'TELEGRAM_BOT_NAME', label: 'Bot username (without @)', placeholder: 'vietanh_media_bot' },
-      { env: 'TELEGRAM_TOKEN', label: 'Bot token', placeholder: '123456:ABC-DEF...' },
-    ],
-    steps: [
-      'Open Telegram, chat with @BotFather → type /newbot',
-      'Set a display name, then set a username (must end with "bot")',
-      'BotFather returns a TOKEN — paste the token + username into the fields below',
-    ],
-    note: 'Fastest (~2 minutes), no approval needed. After saving: restart once (Ctrl+C → start-postiz.bat) because the bot name is loaded at app startup.',
-    restart: true,
-  },
   facebook: {
     name: 'Facebook',
     icon: '📘',
@@ -118,38 +101,6 @@ export const PLATFORM_GUIDES: Record<string, PlatformGuide> = {
     redirectPath: redirect('instagram-standalone'),
     steps: ['Shares the Facebook app — see the Facebook guide'],
   },
-  linkedin: {
-    name: 'LinkedIn',
-    icon: '💼',
-    portal: 'https://www.linkedin.com/developers/apps',
-    portalLabel: 'Open LinkedIn Developers',
-    fields: [
-      { env: 'LINKEDIN_CLIENT_ID', label: 'Client ID' },
-      { env: 'LINKEDIN_CLIENT_SECRET', label: 'Client Secret' },
-    ],
-    redirectPath: redirect('linkedin'),
-    steps: [
-      'linkedin.com/developers → Create App (requires linking a LinkedIn Page)',
-      'Auth tab → Authorized redirect URLs → paste the URL (copy button below)',
-      'Products tab → request "Share on LinkedIn" + "Sign In with LinkedIn using OpenID Connect"',
-      'Auth tab → copy Client ID + Client Secret into the fields below',
-    ],
-  },
-  'linkedin-page': {
-    name: 'LinkedIn Page',
-    icon: '💼',
-    portal: 'https://www.linkedin.com/developers/apps',
-    portalLabel: 'Open LinkedIn Developers',
-    fields: [
-      { env: 'LINKEDIN_CLIENT_ID', label: 'Client ID (shared with the LinkedIn app)' },
-      { env: 'LINKEDIN_CLIENT_SECRET', label: 'Client Secret' },
-    ],
-    redirectPath: redirect('linkedin-page'),
-    steps: [
-      'Shares the LinkedIn app (see the LinkedIn guide)',
-      'Add this redirect URL to the app\'s Auth tab',
-    ],
-  },
   gmb: {
     name: 'Google Business',
     icon: '📍',
@@ -185,41 +136,6 @@ export const PLATFORM_GUIDES: Record<string, PlatformGuide> = {
       'Remember to add your email to Test users on the OAuth consent screen',
     ],
   },
-  discord: {
-    name: 'Discord',
-    icon: '🎮',
-    portal: 'https://discord.com/developers/applications',
-    portalLabel: 'Open Discord Developers',
-    fields: [
-      { env: 'DISCORD_CLIENT_ID', label: 'Client ID' },
-      { env: 'DISCORD_CLIENT_SECRET', label: 'Client Secret' },
-      { env: 'DISCORD_BOT_TOKEN_ID', label: 'Bot Token' },
-    ],
-    redirectPath: redirect('discord'),
-    steps: [
-      'discord.com/developers → New Application',
-      'OAuth2 → Redirects → paste the URL (copy button below); copy Client ID + Secret',
-      'Bot tab → Reset Token → copy the Bot Token',
-      'Invite the bot to your server (OAuth2 URL Generator, bot scope)',
-    ],
-  },
-  x: {
-    name: 'X (Twitter)',
-    icon: '🐦',
-    portal: 'https://developer.x.com/en/portal/dashboard',
-    portalLabel: 'Open X Developer Portal',
-    fields: [
-      { env: 'X_API_KEY', label: 'API Key' },
-      { env: 'X_API_SECRET', label: 'API Secret' },
-    ],
-    redirectPath: redirect('x'),
-    steps: [
-      'developer.x.com → create a Project + App (the Free tier posts ~500 posts/month)',
-      'User authentication settings → enable OAuth 1.0a, Read & Write permission',
-      'Callback URI: paste the URL below; Website: enter anything',
-      'Keys & tokens → copy API Key + Secret into the fields below',
-    ],
-  },
   tiktok: {
     name: 'TikTok',
     icon: '🎵',
@@ -235,22 +151,6 @@ export const PLATFORM_GUIDES: Record<string, PlatformGuide> = {
       'Add the Login Kit + Content Posting API products',
       'Redirect URI: paste the URL below (TikTok requires HTTPS in production)',
       '⚠️ The app must be APPROVED by TikTok before you can post — allow a few days',
-    ],
-  },
-  reddit: {
-    name: 'Reddit',
-    icon: '👽',
-    portal: 'https://www.reddit.com/prefs/apps',
-    portalLabel: 'Open Reddit Apps',
-    fields: [
-      { env: 'REDDIT_CLIENT_ID', label: 'Client ID' },
-      { env: 'REDDIT_CLIENT_SECRET', label: 'Client Secret' },
-    ],
-    redirectPath: redirect('reddit'),
-    steps: [
-      'reddit.com/prefs/apps → create another app → choose "web app"',
-      'redirect uri: paste the URL below',
-      'Client ID = the string under the app name; Secret = the secret field',
     ],
   },
 };
@@ -431,16 +331,11 @@ export const SocialKeyGuideForm: FC<{
 
 const ORDER = [
   'zalo',
-  'telegram',
   'facebook',
   'instagram',
-  'linkedin',
   'gmb',
   'youtube',
-  'discord',
-  'x',
   'tiktok',
-  'reddit',
 ];
 
 export const SocialKeysComponent: FC = () => {

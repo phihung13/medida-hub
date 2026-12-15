@@ -18,7 +18,6 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { object, string } from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
@@ -438,8 +437,6 @@ export const AddProviderComponent: FC<{
         // Kênh cần OAuth app tự đăng ký: nếu CHƯA điền key → mở hướng dẫn +
         // form điền ngay, thay vì đẩy sang trang lỗi của nền tảng
         // ("Invalid app ID" / "client_id undefined"...).
-        // (Telegram thuộc nhóm web3-modal nhưng vẫn cần TELEGRAM_TOKEN/BOT_NAME
-        //  → kiểm tra key cho CẢ web3 nếu nền tảng có trong danh sách hướng dẫn.)
         const keyGuide = PLATFORM_GUIDES[identifier];
         if (keyGuide && !invite) {
           try {
@@ -472,41 +469,6 @@ export const AddProviderComponent: FC<{
             /* không chặn nếu check lỗi */
           }
         }
-        const openWeb3 = async () => {
-          const { component: Web3Providers } = web3List.find(
-            (item) => item.identifier === identifier
-          )!;
-          const { url } = await (
-            await fetch(
-              `/integrations/social/${identifier}${
-                onboarding ? '?onboarding=true' : ''
-              }`
-            )
-          ).json();
-          modal.openModal({
-            title: `Add ${capitalize(identifier)}`,
-            withCloseButton: true,
-            ...(isMobile ? { removeLayout: true, fullScreen: true } : {}),
-            classNames: {
-              modal: 'bg-transparent text-textColor',
-            },
-            children: (
-              <div
-                {...(isMobile ? { className: 'h-full bg-black p-[20px]' } : {})}
-              >
-                <Web3Providers
-                  onComplete={(code, newState) => {
-                    window.location.href = `/integrations/social/${identifier}?code=${code}&state=${newState}${
-                      onboarding ? '&onboarding=true' : ''
-                    }`;
-                  }}
-                  nonce={url}
-                />
-              </div>
-            ),
-          });
-          return;
-        };
         const gotoIntegration = async (externalUrl?: string) => {
           // Mobile WebView: reuse the existing `externalUrl` param to
           // carry the `postiz://` deep link so the backend redirects
@@ -573,10 +535,6 @@ export const AddProviderComponent: FC<{
 
           window.location.href = url;
         };
-        if (isWeb3) {
-          openWeb3();
-          return;
-        }
         if (isChromeExtension) {
           const confirmed = await new Promise<boolean>((resolve) => {
             modal.openModal({
