@@ -22,13 +22,10 @@ const allowedIntegrations = [
   'facebook',
   'instagram',
   'instagram-standalone',
-  'linkedin-page',
   'tiktok',
   'youtube',
   'gmb',
-  'pinterest',
   'threads',
-  'x',
 ];
 export const PlatformAnalytics = () => {
   const fetch = useFetch();
@@ -82,12 +79,9 @@ export const PlatformAnalytics = () => {
         'facebook',
         'instagram',
         'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
         'youtube',
         'threads',
         'gmb',
-        'x',
         'tiktok',
       ].indexOf(currentIntegration.identifier) !== -1
     ) {
@@ -101,12 +95,9 @@ export const PlatformAnalytics = () => {
         'facebook',
         'instagram',
         'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
         'youtube',
         'threads',
         'gmb',
-        'x',
         'tiktok',
       ].indexOf(currentIntegration.identifier) !== -1
     ) {
@@ -116,7 +107,7 @@ export const PlatformAnalytics = () => {
       });
     }
     if (
-      ['facebook', 'linkedin-page', 'pinterest', 'youtube', 'x', 'gmb'].indexOf(
+      ['facebook', 'youtube', 'gmb'].indexOf(
         currentIntegration.identifier
       ) !== -1
     ) {
