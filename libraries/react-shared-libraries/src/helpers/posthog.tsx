@@ -1,8 +1,8 @@
 'use client';
 
-import posthog from 'posthog-js';
-import { PostHogProvider } from 'posthog-js/react';
 import { FC, ReactNode, useEffect } from 'react';
+// posthog-js (~150 KB) chỉ tải khi có key. Nơi cần gửi sự kiện thì import động
+// 'posthog-js' (cùng một instance), xem use.fire.events.ts.
 export const PHProvider: FC<{
   children: ReactNode;
   phkey?: string;
@@ -12,14 +12,13 @@ export const PHProvider: FC<{
     if (!phkey || !host) {
       return;
     }
-    posthog.init(phkey, {
-      api_host: host,
-      person_profiles: 'identified_only',
-      capture_pageview: false, // Disable automatic pageview capture, as we capture manually
-    });
+    import('posthog-js').then(({ default: posthog }) =>
+      posthog.init(phkey, {
+        api_host: host,
+        person_profiles: 'identified_only',
+        capture_pageview: false, // Disable automatic pageview capture, as we capture manually
+      })
+    );
   }, []);
-  if (!phkey || !host) {
-    return <>{children}</>;
-  }
-  return <PostHogProvider client={posthog}>{children}</PostHogProvider>;
+  return <>{children}</>;
 };

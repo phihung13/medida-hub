@@ -8,7 +8,7 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { Button } from '@gitroom/react/form/button';
-import { StatisticsModal } from '@gitroom/frontend/components/launches/statistics';
+import { StatisticsModal } from '@gitroom/frontend/components/launches/statistics.lazy';
 
 export const MissingReleaseModal: FC<{
   postId: string;

@@ -1,5 +1,6 @@
 import { TemporalModule } from 'nestjs-temporal-core';
 import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { hasOwnQueue } from '@gitroom/nestjs-libraries/temporal/post.queue';
 
 export const getTemporalModule = (
   isWorkers: boolean,
@@ -39,7 +40,7 @@ export const getTemporalModule = (
       ? {
           workers: [
             { identifier: 'main', maxConcurrentJob: undefined },
-            ...socialIntegrationList,
+            ...socialIntegrationList.filter((p) => hasOwnQueue(p.identifier)),
           ]
             .filter((f) => f.identifier.indexOf('-') === -1)
             .map((integration) => ({

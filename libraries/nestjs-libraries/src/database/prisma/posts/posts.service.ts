@@ -1,3 +1,4 @@
+import { postQueue } from '@gitroom/nestjs-libraries/temporal/post.queue';
 import {
   BadRequestException,
   Injectable,
@@ -1039,7 +1040,7 @@ export class PostsService {
 
       if (body.type !== 'update') {
         this.startWorkflow(
-          post.settings.__type.split('-')[0].toLowerCase(),
+          postQueue(post.settings.__type),
           posts[0].id,
           orgId,
           posts[0].state
@@ -1079,7 +1080,7 @@ export class PostsService {
 
     try {
       await this.startWorkflow(
-        getPostById.integration.providerIdentifier.split('-')[0].toLowerCase(),
+        postQueue(getPostById.integration.providerIdentifier),
         getPostById.id,
         orgId,
         state
@@ -1110,9 +1111,7 @@ export class PostsService {
     if (action === 'schedule') {
       try {
         await this.startWorkflow(
-          getPostById.integration.providerIdentifier
-            .split('-')[0]
-            .toLowerCase(),
+          postQueue(getPostById.integration.providerIdentifier),
           getPostById.id,
           orgId,
           getPostById.state === 'DRAFT' ? 'DRAFT' : 'QUEUE'
