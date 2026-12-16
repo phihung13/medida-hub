@@ -21,6 +21,7 @@ import handleR2Upload from '@gitroom/nestjs-libraries/upload/r2.uploader';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CustomFileValidationPipe } from '@gitroom/nestjs-libraries/upload/custom.upload.validation';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { DOC_MAX_BYTES, saveDocFile } from '@gitroom/nestjs-libraries/upload/doc.upload';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
 import { GenerateAiCaptionDto } from '@gitroom/nestjs-libraries/dtos/media/generate.ai.caption.dto';
@@ -242,6 +243,13 @@ export class MediaController {
     @Body() body: { engine?: 'gemini' | 'openai'; prompt?: string }
   ) {
     return this._mediaService.generateYoutubeThumbnail(org, body);
+  }
+
+  // Tải file tài liệu (PRD…) khi không có link. Không tạo bản ghi thư viện media.
+  @Post('/upload-doc')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DOC_MAX_BYTES } }))
+  async uploadDoc(@UploadedFile('file') file: Express.Multer.File) {
+    return { path: saveDocFile(file) };
   }
 
   @Post('/upload-simple')
