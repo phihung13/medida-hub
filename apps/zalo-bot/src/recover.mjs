@@ -17,18 +17,56 @@ import path from "node:path";
 import { extractEvent } from "./extract.mjs";
 import { dataPath } from "./paths.mjs";
 
-/** Đọc lịch sử nhóm, thử số tin lớn trước (Zalo có thể giới hạn). */
-export async function fetchGroupHistory(api, threadId) {
-  let lastErr = null;
-  for (const count of [200, 100, 50]) {
-    try {
-      const r = await api.getGroupChatHistory(String(threadId), count);
-      return { msgs: r?.groupMsgs || [], more: !!r?.more, count };
-    } catch (e) {
-      lastErr = e;
+/**
+ * Đọc lịch sử nhóm. Zalo đã GỠ endpoint cũ /api/group/history (zca-js #356) nên
+ * dùng cloud message: mỗi lần 1 trang (<=50 tin), đọc lùi bằng lastMsgId cho tới
+ * khi tin cũ nhất đã qua mốc `untilTs` (hoặc hết tin / chạm trần trang).
+ * Trả { msgs, more, count } — `more` = còn tin cũ hơn mà chưa đọc (khoảng quét
+ * có thể chưa đủ).
+ */
+export async function fetchGroupHistory(api, threadId, untilTs = 0) {
+  if (typeof api.getCloudMessage !== "function") {
+    // Bản zca-js cũ: thử endpoint cũ (có thể đã bị Zalo gỡ -> 404).
+    let lastErr = null;
+    for (const count of [200, 100, 50]) {
+      try {
+        const r = await api.getGroupChatHistory(String(threadId), count);
+        return { msgs: r?.groupMsgs || [], more: !!r?.more, count };
+      } catch (e) {
+        lastErr = e;
+      }
     }
+    throw lastErr || new Error("Không đọc được lịch sử nhóm");
   }
-  throw lastErr || new Error("Không đọc được lịch sử nhóm");
+  const MAX_PAGES = 400; // ~20.000 tin / nhóm
+  const seen = new Set();
+  const msgs = [];
+  let page = await api.getCloudMessage(String(threadId));
+  let pages = 1;
+  let more = false;
+  for (;;) {
+    for (const m of page.groupMsgs || []) {
+      const id = String(m?.data?.msgId ?? m?.data?.cliMsgId ?? "") || null;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      msgs.push(m);
+    }
+    const oldest = msgs.reduce((a, m) => Math.min(a, Number(m?.data?.ts) || a), Infinity);
+    if (untilTs && oldest <= untilTs) break;       // đã đọc qua mốc cần
+    if (!page.hasMore) break;                       // hết tin
+    if (pages >= MAX_PAGES) { more = true; break; } // chạm trần
+    let next;
+    try {
+      next = await api.getCloudMessage(String(threadId), page.lastMsgId, { isOld: page.isOld });
+    } catch (e) {
+      if (e?.code === -69) break; // máy chủ không còn gì để tải
+      throw e;
+    }
+    pages++;
+    if (!next.groupMsgs?.length && (next.isFiltered || next.lastMsgId === page.lastMsgId)) break;
+    page = next;
+  }
+  return { msgs, more, count: msgs.length };
 }
 
 // Đọc lại lịch sử thì CHẶT hơn luồng trực tiếp (người dùng yêu cầu): không
@@ -218,7 +256,7 @@ export function createRecovery({ getApi, getRoutes, getRoute, wasSeen, handleBat
       const route = getRoute(tid);
       let hist;
       try {
-        hist = await fetchGroupHistory(api, tid);
+        hist = await fetchGroupHistory(api, tid, fromMs);
       } catch (e) {
         return { threadId: tid, label: route.label, error: String(e?.message || e), sessions: [] };
       }
