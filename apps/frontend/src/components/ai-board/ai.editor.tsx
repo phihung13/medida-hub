@@ -6,6 +6,7 @@ import { fmt, today } from '@gitroom/frontend/components/media-board/logic';
 import { Field, Fieldset, Sheet, btnCls, inputCls } from '@gitroom/frontend/components/media-board/ui';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { trackFeature } from '@gitroom/frontend/components/usage/usage.tracker';
+import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import {
@@ -181,6 +182,32 @@ export const AiEditorSheet: FC<{
   const [armed, setArmed] = useState(false);
   const api = useAiApi();
   const errRef = useRef<HTMLDivElement>(null);
+  const toaster = useToaster();
+  const doFetch = useFetch();
+  const [upl, setUpl] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // Không có link: tải file lên Hub, link của file được thêm vào ô PRD.
+  const uploadPrd = async (files: FileList | null) => {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    setUpl(true);
+    const added: string[] = [];
+    for (const file of list) {
+      try {
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        const res = await doFetch('/media/upload-doc', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.path) throw new Error(data?.message || '');
+        added.push(data.path);
+      } catch (e: any) {
+        toaster.show(`${file.name}: ${e?.message || 'chưa tải lên được'}`, 'warning');
+      }
+    }
+    if (added.length) setF((p) => ({ ...p, prd: [p.prd.trim(), ...added].filter(Boolean).join('\n') }));
+    setUpl(false);
+    if (fileRef.current) fileRef.current.value = '';
+  };
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const read = (): Partial<AiProject> => ({
@@ -294,6 +321,13 @@ export const AiEditorSheet: FC<{
             help="Dán link tài liệu yêu cầu sản phẩm: Google Drive / Docs / Sheets, artifact Claude, hoặc link file html, word, excel (để file trên Drive rồi dán link chia sẻ). Nhiều file thì mỗi dòng một link."
           >
             <textarea id={fid('prd')} rows={Math.min(5, Math.max(2, prdLinks(f.prd).length + 1))} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.prd} onChange={set('prd')} placeholder={'VD: https://docs.google.com/document/d/…\nMỗi file một dòng'} />
+            <div className="mt-[6px] flex items-center gap-[8px]">
+              <input ref={fileRef} type="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.md,.html,.htm,.rtf,.odt,.ods,.zip,.png,.jpg,.jpeg,.webp,.gif" onChange={(e) => uploadPrd(e.target.files)} />
+              <button type="button" disabled={upl} className={btnCls('default', true)} onClick={() => fileRef.current?.click()}>
+                {upl ? 'Đang tải lên…' : 'Tải file lên'}
+              </button>
+              <span className="text-[11px] text-textItemBlur">Khi không có link · tối đa 50 MB/file</span>
+            </div>
           </Field>
         </Fieldset>
 
