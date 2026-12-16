@@ -146,7 +146,12 @@ export async function fotoOwlEvents(search: string, page: number) {
   };
 }
 
-export async function fotoOwlPhotos(eventId: string, search: string, page: number) {
+export async function fotoOwlPhotos(
+  eventId: string,
+  search: string,
+  page: number,
+  asc = false
+) {
   if (!/^\d+$/.test(String(eventId))) {
     throw new HttpException('eventId không hợp lệ.', 400);
   }
@@ -155,7 +160,7 @@ export async function fotoOwlPhotos(eventId: string, search: string, page: numbe
     page: Math.max(0, page || 0),
     page_size: 60,
     order_by: 1,
-    order_asc: false,
+    order_asc: asc,
     search_text: search || '',
     get_tag_ids: true,
   });
