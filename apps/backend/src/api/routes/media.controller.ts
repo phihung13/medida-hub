@@ -82,9 +82,10 @@ export class MediaController {
   fotoOwlPhotos(
     @Query('eventId') eventId: string,
     @Query('search') search: string,
-    @Query('page') page: string
+    @Query('page') page: string,
+    @Query('asc') asc: string
   ) {
-    return fotoOwlPhotos(eventId, search || '', Number(page) || 0);
+    return fotoOwlPhotos(eventId, search || '', Number(page) || 0, asc === '1');
   }
 
   @Post('/fotoowl/import')

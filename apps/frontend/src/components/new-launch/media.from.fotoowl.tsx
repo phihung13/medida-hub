@@ -13,7 +13,22 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 // ============================================================================
 
 type Ev = { id: number; name: string; date?: string; imageCount?: number };
-type Ph = { id: number; name: string; thumb: string | null; original: string | null; high: string | null };
+type Ph = {
+  id: number;
+  name: string;
+  width?: number;
+  height?: number;
+  size?: number;
+  thumb: string | null;
+  original: string | null;
+  high: string | null;
+};
+
+const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(1)} MB` : '');
+const dmy = (s?: string) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s || '');
+  return m ? `${m[3]}${m[2]}${m[1]}` : '';
+};
 
 const SNIPPET =
   "indexedDB.open('firebaseLocalStorageDb').onsuccess=e=>{e.target.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll().onsuccess=g=>{copy(g.target.result[0].value.stsTokenManager.refreshToken)}}";
@@ -38,6 +53,9 @@ export const MediaFromFotoOwl: FC<{
   const [phPage, setPhPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [picked, setPicked] = useState<Record<number, Ph>>({});
+  const [evSort, setEvSort] = useState<'new' | 'old' | 'name'>('new');
+  const [phSort, setPhSort] = useState<'new' | 'old' | 'name'>('new');
+  const [preview, setPreview] = useState<number | null>(null);
 
   const err = useCallback(
     async (res: Response, fallback: string) => {
@@ -72,11 +90,11 @@ export const MediaFromFotoOwl: FC<{
   );
 
   const loadPhotos = useCallback(
-    async (ev: Ev, page: number, search: string) => {
+    async (ev: Ev, page: number, search: string, asc = false) => {
       setBusy(true);
       try {
         const res = await fetch(
-          `/media/fotoowl/photos?eventId=${ev.id}&page=${page}&search=${encodeURIComponent(search)}`
+          `/media/fotoowl/photos?eventId=${ev.id}&page=${page}&asc=${asc ? 1 : 0}&search=${encodeURIComponent(search)}`
         );
         if (!res.ok) return err(res, 'Không tải được ảnh.');
         const d = await res.json();
@@ -116,13 +134,6 @@ export const MediaFromFotoOwl: FC<{
     }
   };
 
-  const disconnect = async () => {
-    await fetch('/media/fotoowl/disconnect', { method: 'POST' });
-    setConnected(false);
-    setEvent(null);
-    setEvents([]);
-  };
-
   const importPicked = async () => {
     const list = Object.values(picked);
     if (!list.length || busy) return;
@@ -149,6 +160,25 @@ export const MediaFromFotoOwl: FC<{
   };
 
   const count = Object.keys(picked).length;
+  const shownEvents = [...events].sort((a, b) =>
+    evSort === 'name'
+      ? a.name.localeCompare(b.name, 'vi')
+      : evSort === 'old'
+      ? dmy(a.date).localeCompare(dmy(b.date))
+      : dmy(b.date).localeCompare(dmy(a.date))
+  );
+  const shownPhotos =
+    phSort === 'name'
+      ? [...photos].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+      : photos;
+  const togglePick = (p: Ph) =>
+    setPicked((s) => {
+      const n = { ...s };
+      if (n[p.id]) delete n[p.id];
+      else n[p.id] = p;
+      return n;
+    });
+  const prev = preview !== null ? shownPhotos[preview] : null;
 
   return (
     <>
@@ -179,12 +209,7 @@ export const MediaFromFotoOwl: FC<{
                     ← Sự kiện
                   </button>
                 )}
-                {connected && user?.isSuperAdmin && (
-                  <button className="text-[12px] opacity-60 underline" onClick={disconnect}>
-                    Ngắt kết nối
-                  </button>
-                )}
-                <button className="text-[18px] leading-none" onClick={() => setOpen(false)}>×</button>
+                <button className="text-[18px] leading-none ml-[18px] px-[6px]" onClick={() => setOpen(false)}>×</button>
               </div>
             </div>
 
@@ -220,15 +245,26 @@ export const MediaFromFotoOwl: FC<{
 
             {connected && !event && (
               <>
-                <input
-                  value={evSearch}
-                  onChange={(e) => setEvSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && loadEvents(0, evSearch)}
-                  placeholder="Tìm sự kiện… (Enter)"
-                  className="h-[34px] px-[10px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
-                />
+                <div className="flex gap-[8px]">
+                  <input
+                    value={evSearch}
+                    onChange={(e) => setEvSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && loadEvents(0, evSearch)}
+                    placeholder="Tìm sự kiện… (Enter)"
+                    className="flex-1 h-[34px] px-[10px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
+                  />
+                  <select
+                    value={evSort}
+                    onChange={(e) => setEvSort(e.target.value as any)}
+                    className="h-[34px] px-[8px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
+                  >
+                    <option value="new">Mới nhất</option>
+                    <option value="old">Cũ nhất</option>
+                    <option value="name">Tên A→Z</option>
+                  </select>
+                </div>
                 <div className="flex-1 overflow-auto grid grid-cols-2 mobile:grid-cols-1 gap-[8px] content-start">
-                  {events.map((e) => (
+                  {shownEvents.map((e) => (
                     <div
                       key={e.id}
                       onClick={() => { setEvent(e); setPhotos([]); setPhSearch(''); loadPhotos(e, 0, ''); }}
@@ -253,33 +289,55 @@ export const MediaFromFotoOwl: FC<{
 
             {connected && event && (
               <>
-                <input
-                  value={phSearch}
-                  onChange={(e) => setPhSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && loadPhotos(event, 0, phSearch)}
-                  placeholder="Tìm ảnh theo tên file… (Enter)"
-                  className="h-[34px] px-[10px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
-                />
-                <div className="flex-1 overflow-auto grid grid-cols-5 mobile:grid-cols-3 gap-[6px] content-start">
-                  {photos.map((p) => (
+                <div className="flex gap-[8px]">
+                  <input
+                    value={phSearch}
+                    onChange={(e) => setPhSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && loadPhotos(event, 0, phSearch, phSort === 'old')}
+                    placeholder="Tìm ảnh theo tên file… (Enter)"
+                    className="flex-1 h-[34px] px-[10px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
+                  />
+                  <select
+                    value={phSort}
+                    onChange={(e) => {
+                      const v = e.target.value as 'new' | 'old' | 'name';
+                      setPhSort(v);
+                      if (v !== 'name') loadPhotos(event, 0, phSearch, v === 'old');
+                    }}
+                    className="h-[34px] px-[8px] rounded-[6px] bg-newBgLineColor text-[13px] outline-none"
+                  >
+                    <option value="new">Mới tải lên</option>
+                    <option value="old">Cũ nhất</option>
+                    <option value="name">Tên file A→Z</option>
+                  </select>
+                </div>
+                <div className="flex-1 min-h-0 overflow-auto grid grid-cols-5 mobile:grid-cols-3 auto-rows-[170px] gap-[6px] content-start">
+                  {shownPhotos.map((p, i) => (
                     <div
                       key={p.id}
-                      onClick={() =>
-                        setPicked((s) => {
-                          const n = { ...s };
-                          if (n[p.id]) delete n[p.id];
-                          else n[p.id] = p;
-                          return n;
-                        })
-                      }
+                      onClick={() => togglePick(p)}
                       className={clsx(
-                        'relative aspect-square rounded-[6px] overflow-hidden cursor-pointer bg-newColColor border-2',
+                        'relative h-[170px] rounded-[6px] overflow-hidden cursor-pointer bg-newColColor border-2',
                         picked[p.id] ? 'border-forth' : 'border-transparent'
                       )}
                     >
-                      {p.thumb && <img src={p.thumb} alt={p.name} loading="lazy" className="w-full h-full object-cover" />}
+                      {p.thumb && <img src={p.thumb} alt={p.name} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+                      <div className="absolute inset-x-0 bottom-0 px-[6px] py-[3px] bg-black/60 text-white text-[10px] leading-tight">
+                        <div className="truncate">{p.name}</div>
+                        <div className="opacity-70">
+                          {p.width && p.height ? `${p.width}×${p.height}` : ''} {mb(p.size)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        title="Xem lớn"
+                        onClick={(e) => { e.stopPropagation(); setPreview(i); }}
+                        className="absolute top-[4px] left-[4px] w-[24px] h-[24px] rounded-full bg-black/60 text-white text-[12px] flex items-center justify-center"
+                      >
+                        ⤢
+                      </button>
                       {picked[p.id] && (
-                        <div className="absolute top-[4px] right-[4px] w-[20px] h-[20px] rounded-full bg-forth text-white text-[12px] flex items-center justify-center">✓</div>
+                        <div className="absolute top-[4px] right-[4px] w-[22px] h-[22px] rounded-full bg-forth text-white text-[13px] flex items-center justify-center">✓</div>
                       )}
                     </div>
                   ))}
@@ -303,6 +361,30 @@ export const MediaFromFotoOwl: FC<{
               </>
             )}
             {busy && connected !== false && <div className="text-[11px] opacity-60">Đang xử lý…</div>}
+            {prev && (
+              <div
+                className="fixed inset-0 z-[600] bg-black/85 flex flex-col items-center justify-center p-[16px] gap-[10px]"
+                onClick={() => setPreview(null)}
+              >
+                <img
+                  src={prev.high || prev.thumb || ''}
+                  alt={prev.name}
+                  onClick={(e) => e.stopPropagation()}
+                  className="max-w-full max-h-[78vh] object-contain"
+                />
+                <div className="text-white text-[13px] text-center" onClick={(e) => e.stopPropagation()}>
+                  {prev.name} · {prev.width && prev.height ? `${prev.width}×${prev.height}` : ''} {mb(prev.size)}
+                </div>
+                <div className="flex gap-[10px]" onClick={(e) => e.stopPropagation()}>
+                  <button className="h-[34px] px-[14px] rounded-[6px] bg-white/15 text-white text-[13px] disabled:opacity-40" disabled={preview === 0} onClick={() => setPreview((preview as number) - 1)}>← Trước</button>
+                  <button className={clsx('h-[34px] px-[14px] rounded-[6px] text-white text-[13px]', picked[prev.id] ? 'bg-red-500/80' : 'bg-forth')} onClick={() => togglePick(prev)}>
+                    {picked[prev.id] ? 'Bỏ chọn' : 'Chọn ảnh này'}
+                  </button>
+                  <button className="h-[34px] px-[14px] rounded-[6px] bg-white/15 text-white text-[13px] disabled:opacity-40" disabled={preview === shownPhotos.length - 1} onClick={() => setPreview((preview as number) + 1)}>Sau →</button>
+                  <button className="h-[34px] px-[14px] rounded-[6px] bg-white/15 text-white text-[13px]" onClick={() => setPreview(null)}>Đóng</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
