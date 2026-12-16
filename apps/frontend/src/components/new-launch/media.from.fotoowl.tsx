@@ -236,7 +236,8 @@ export const MediaFromFotoOwl: FC<{
                     >
                       <div className="font-[600] line-clamp-2">{e.name}</div>
                       <div className="opacity-60 text-[11px]">
-                        {e.date ? String(e.date).slice(0, 10) : ''} · {e.imageCount ?? '?'} ảnh
+                        {e.date ? String(e.date).slice(0, 10) : ''}
+                        {e.imageCount ? ` · ${e.imageCount} ảnh` : ''}
                       </div>
                     </div>
                   ))}

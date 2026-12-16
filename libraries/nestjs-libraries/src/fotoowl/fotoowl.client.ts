@@ -138,7 +138,10 @@ export async function fotoOwlEvents(search: string, page: number) {
       id: e.id,
       name: e.name,
       date: e.date,
-      imageCount: e.image_count,
+      imageCount:
+        [e.image_count, e.total_images, e.photo_count, e.images_count, e.pic_count]
+          .map(Number)
+          .find((n) => n > 0) || null,
     })),
   };
 }
