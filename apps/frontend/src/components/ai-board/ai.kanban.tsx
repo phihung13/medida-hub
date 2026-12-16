@@ -13,6 +13,7 @@ import {
   AiStage,
   RECENT,
   addWeeks,
+  prdKind,
   checkAiLimit,
   commentWindowName,
   commentsIn,
@@ -272,6 +273,14 @@ const Card: FC<{
           <span className="break-all">{p.domain || 'Chưa có domain'}</span>
         )}
       </div>
+      {p.prd && projectUrl(p.prd) && (
+        <div className="text-[12px]">
+          <span className="font-[700] text-textItemBlur">PRD · {prdKind(p.prd)}: </span>
+          <a href={projectUrl(p.prd)} target="_blank" rel="noopener noreferrer" className="text-btnPrimary underline" onClick={(e) => e.stopPropagation()}>
+            Mở tài liệu
+          </a>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-[6px] border-y border-newBgLineColor py-[4px]">
         <Stat label="Thời lượng" value={p.durationWeeks ? p.durationWeeks + ' tuần' : ''} />
         <Stat label="Bắt đầu" value={p.startDate ? fmt(p.startDate) : ''} />

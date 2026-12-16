@@ -171,7 +171,7 @@ export const AiBoardComponent: FC = () => {
       if (fp && p.pic !== fp) return false;
       if (fs && p.status !== fs) return false;
       if (fc && !commentsIn(p, fc)) return false;
-      if (k && !`${p.name} ${p.domain} ${p.lastComment?.content || ''} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
+      if (k && !`${p.name} ${p.domain} ${p.prd || ''} ${p.lastComment?.content || ''} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
       if (alertFilter === 'red') return sevOf(a) === 'red';
       if (alertFilter === 'soon') return !!p.requiredDate && a.some((x) => x[0] === 'amber' && /đến hạn/.test(x[1]));
       if (alertFilter === 'nodate') return !st?.done && !p.requiredDate;
@@ -279,6 +279,7 @@ export const AiBoardComponent: FC = () => {
     const head = [
       'Dự án',
       'Domain / link',
+      'PRD',
       'Phụ trách',
       'Giai đoạn',
       'Bắt đầu',
@@ -293,6 +294,7 @@ export const AiBoardComponent: FC = () => {
       [
         p.name,
         p.domain,
+        p.prd,
         p.pic,
         stageOf(p)?.name || p.status,
         p.startDate,

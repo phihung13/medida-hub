@@ -42,6 +42,7 @@ export class HubAiBoardTools implements HubToolGroup {
           name: z.string().optional(),
           status: z.string().optional().describe('id cột trong cau_hinh.stages'),
           domain: z.string().optional(),
+          prd: z.string().optional().describe('Link tài liệu PRD (Drive/Docs/Sheets/file html, word, excel/artifact Claude)'),
           pic: z.string().optional().describe('Người phụ trách'),
           value: z.string().optional().describe('Giá trị'),
           startDate: z.string().optional().describe('Ngày bắt đầu YYYY-MM-DD'),
