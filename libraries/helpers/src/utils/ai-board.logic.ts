@@ -22,6 +22,7 @@ export interface AiProject {
   status: string;
   name: string;
   domain?: string;
+  prd?: string; // link tài liệu PRD (Drive, Docs, Sheets, file html/word/excel, artifact Claude…)
   pic?: string;
   value?: string;
   startDate?: string; // YYYY-MM-DD
@@ -44,6 +45,7 @@ export interface AiComment {
 export const PROJECT_FIELDS = [
   'name',
   'domain',
+  'prd',
   'pic',
   'value',
   'startDate',
@@ -90,6 +92,37 @@ export const addWeeks = (start?: string, weeks?: string) => {
   const d = new Date(start + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + Math.round(n * 7));
   return d.toISOString().slice(0, 10);
+};
+
+// Nhận loại tài liệu PRD từ link, chỉ để hiện nhãn cho dễ nhìn.
+export const prdKind = (url?: string): string => {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  let host = '';
+  let path = u;
+  try {
+    const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u);
+    host = x.hostname.toLowerCase();
+    path = x.pathname.toLowerCase();
+  } catch {
+    /* không phải URL — đoán theo đuôi file */
+  }
+  if (host === 'docs.google.com') {
+    if (path.startsWith('/spreadsheets')) return 'Google Sheets';
+    if (path.startsWith('/presentation')) return 'Google Slides';
+    if (path.startsWith('/forms')) return 'Google Forms';
+    return 'Google Docs';
+  }
+  if (host === 'drive.google.com' || host.endsWith('.googleusercontent.com')) return 'Google Drive';
+  if (host === 'claude.ai' || host.endsWith('.claude.ai') || host.endsWith('claudeusercontent.com')) return 'Artifact Claude';
+  if (host === 'notion.so' || host.endsWith('.notion.so') || host.endsWith('.notion.site')) return 'Notion';
+  if (/\.(docx?|rtf)$/.test(path)) return 'Word';
+  if (/\.(xlsx?|csv)$/.test(path)) return 'Excel';
+  if (/\.pdf$/.test(path)) return 'PDF';
+  if (/\.html?$/.test(path)) return 'HTML';
+  if (/\.md$/.test(path)) return 'Markdown';
+  if (host.includes('sharepoint.com') || host === '1drv.ms' || host.includes('onedrive.live.com')) return 'OneDrive';
+  return 'Link';
 };
 
 export const STAGE_COLORS = ['#8B93A1', '#1E6FD9', '#E8A33D', '#8B5CF6', '#2FB37A', '#FF5A52'];

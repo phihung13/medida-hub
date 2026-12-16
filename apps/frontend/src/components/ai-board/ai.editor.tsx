@@ -14,6 +14,7 @@ import {
   RECENT,
   addWeeks,
   checkAiLimit,
+  prdKind,
   commentWindowName,
   inCommentWindow,
   weekOf,
@@ -30,6 +31,7 @@ import { useAiApi, useAiComments } from './ai-board.hooks';
 type Form = {
   name: string;
   domain: string;
+  prd: string;
   pic: string;
   value: string;
   startDate: string;
@@ -163,6 +165,7 @@ export const AiEditorSheet: FC<{
     return {
       name: s(c.name),
       domain: s(c.domain),
+      prd: s(c.prd),
       pic: s(c.pic),
       value: s(c.value),
       startDate: s(c.startDate),
@@ -214,6 +217,8 @@ export const AiEditorSheet: FC<{
     setF((p) => {
       const prevAuto = addWeeks(p.startDate, p.durationWeeks);
       const n = { ...p, [k]: e.target.value };
+      // Chỉ nhập số tuần mà chưa có ngày bắt đầu: mặc định bắt đầu hôm nay rồi tự tính hạn.
+      if (k === 'durationWeeks' && !n.startDate && parseFloat(String(n.durationWeeks).replace(',', '.')) > 0) n.startDate = today();
       const a = addWeeks(n.startDate, n.durationWeeks);
       if (a && (!p.requiredDate || p.requiredDate === prevAuto)) n.requiredDate = a;
       return n;
@@ -282,6 +287,13 @@ export const AiEditorSheet: FC<{
           <Field label="Domain / link" htmlFor={fid('domain')} help="Link sản phẩm hoặc tên miền — trên thẻ bấm được để mở.">
             <input id={fid('domain')} className={inputCls} value={f.domain} onChange={set('domain')} placeholder="VD: bevui.truongvietanh.com" />
           </Field>
+          <Field
+            label={`PRD${f.prd.trim() ? ` · ${prdKind(f.prd)}` : ''}`}
+            htmlFor={fid('prd')}
+            help="Dán link tài liệu yêu cầu sản phẩm: Google Drive / Docs / Sheets, artifact Claude, hoặc link file html, word, excel (để file trên Drive rồi dán link chia sẻ)."
+          >
+            <input id={fid('prd')} className={inputCls} value={f.prd} onChange={set('prd')} placeholder="VD: https://docs.google.com/document/d/…" />
+          </Field>
         </Fieldset>
 
         <Fieldset legend="Thời gian · điền trước để tính hạn">
@@ -298,7 +310,7 @@ export const AiEditorSheet: FC<{
           </div>
           <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">
             {!auto ? (
-              'Chọn ngày bắt đầu và số tuần để bảng tính hạn hoàn thành.'
+              'Nhập số tuần (ngày bắt đầu mặc định hôm nay) hoặc chọn ngày bắt đầu — bảng tự tính hạn hoàn thành.'
             ) : (
               <>
                 Bắt đầu: <strong>{fmt(d.startDate)}</strong> · Thời lượng: <strong>{d.durationWeeks} tuần</strong> · Hạn theo thời lượng:{' '}
