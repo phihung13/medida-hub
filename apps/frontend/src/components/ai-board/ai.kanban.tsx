@@ -14,6 +14,7 @@ import {
   RECENT,
   addWeeks,
   prdKind,
+  prdLinks,
   checkAiLimit,
   commentWindowName,
   commentsIn,
@@ -273,12 +274,17 @@ const Card: FC<{
           <span className="break-all">{p.domain || 'Chưa có domain'}</span>
         )}
       </div>
-      {p.prd && projectUrl(p.prd) && (
-        <div className="text-[12px]">
-          <span className="font-[700] text-textItemBlur">PRD · {prdKind(p.prd)}: </span>
-          <a href={projectUrl(p.prd)} target="_blank" rel="noopener noreferrer" className="text-btnPrimary underline" onClick={(e) => e.stopPropagation()}>
-            Mở tài liệu
-          </a>
+      {prdLinks(p.prd).some((l) => projectUrl(l)) && (
+        <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-[12px]">
+          <span className="font-[700] text-textItemBlur">PRD:</span>
+          {prdLinks(p.prd).map((l, i) =>
+            projectUrl(l) ? (
+              <a key={i} href={projectUrl(l)} target="_blank" rel="noopener noreferrer" className="text-btnPrimary underline" onClick={(e) => e.stopPropagation()}>
+                {prdKind(l)}
+                {prdLinks(p.prd).length > 1 ? ` ${i + 1}` : ''}
+              </a>
+            ) : null
+          )}
         </div>
       )}
       <div className="grid grid-cols-3 gap-[6px] border-y border-newBgLineColor py-[4px]">
