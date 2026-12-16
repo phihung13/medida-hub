@@ -77,6 +77,7 @@ export type ZaloGap = {
     recovered?: number; // số bài đã tự tạo bản nháp
     uncertain?: number; // số đợt "có thể đã có" — chờ người xem
     incomplete?: string[]; // nhóm mà Zalo không còn giữ đủ tin cũ
+    errors?: string[]; // nhóm mà bot ĐỌC LỊCH SỬ LỖI (chưa biết có lỡ bài hay không)
     error?: string;
     reason?: string;
   };

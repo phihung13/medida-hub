@@ -517,6 +517,10 @@ export const ZaloComponent: FC = () => {
                     ? t('zalo_gap_auto_done', 'Bot mất phiên Zalo {{range}} — đã tự lấy lại {{n}} bài, bản nháp đã vào Lịch.')
                         .replace('{{range}}', range)
                         .replace('{{n}}', String(a.recovered))
+                    : a.errors?.length
+                    ? t('zalo_gap_auto_errors_head', 'Bot mất phiên Zalo {{range}} — KHÔNG đọc được lịch sử của {{n}} nhóm nên chưa biết có bài bị lỡ hay không. Hãy kiểm tra thủ công hoặc dùng "Lấy lại ảnh".')
+                        .replace('{{range}}', range)
+                        .replace('{{n}}', String(a.errors.length))
                     : t('zalo_gap_auto_none', 'Bot mất phiên Zalo {{range}} — không có ảnh nào bị lỡ.').replace('{{range}}', range),
                   (a.uncertain || 0) > 0
                     ? t('zalo_gap_auto_uncertain', '{{n}} đợt có thể đã có nên chưa tự lấy.').replace('{{n}}', String(a.uncertain))
@@ -528,7 +532,7 @@ export const ZaloComponent: FC = () => {
                   .filter(Boolean)
                   .join(' ')
               : t('zalo_gap_text', 'Bot mất phiên Zalo {{range}} — ảnh gửi vào nhóm lúc đó chưa vào bot.').replace('{{range}}', range);
-            const success = a?.state === 'done' && !(a.uncertain || 0) && !a.incomplete?.length;
+            const success = a?.state === 'done' && !(a.uncertain || 0) && !a.incomplete?.length && !a.errors?.length;
             return (
             <div className="flex flex-col gap-[12px]">
               <div
@@ -548,7 +552,7 @@ export const ZaloComponent: FC = () => {
                   <WarningIcon size={15} className="text-amber-600 dark:text-amber-400" />
                 )}
                 <span className="flex-1 min-w-[200px] text-[13px] leading-[1.5]">{message}</span>
-                {!working && recoverGap?.from !== latestGap.from && (!auto || (a?.uncertain || 0) > 0) && (
+                {!working && recoverGap?.from !== latestGap.from && (!auto || (a?.uncertain || 0) > 0 || !!a?.errors?.length) && (
                   <PrimaryButton
                     className="!h-[34px] mobile:!h-[44px] text-[13px]"
                     onClick={() => setRecoverGap(latestGap)}
