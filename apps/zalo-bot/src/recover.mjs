@@ -44,6 +44,15 @@ export async function fetchGroupHistory(api, threadId, untilTs = 0) {
   let page = await api.getCloudMessage(String(threadId));
   let pages = 1;
   let more = false;
+  // Chẩn đoán (KHÔNG chứa nội dung tin): hình dạng phản hồi trang đầu.
+  const debug = {
+    keys: Object.keys(page || {}),
+    first: (page?.groupMsgs || []).length,
+    hasMore: page?.hasMore ?? null,
+    isFiltered: page?.isFiltered ?? null,
+    isOld: page?.isOld ?? null,
+    lastMsgId: page?.lastMsgId ? "có" : "không",
+  };
   for (;;) {
     for (const m of page.groupMsgs || []) {
       const id = String(m?.data?.msgId ?? m?.data?.cliMsgId ?? "") || null;
@@ -66,7 +75,7 @@ export async function fetchGroupHistory(api, threadId, untilTs = 0) {
     if (!next.groupMsgs?.length && (next.isFiltered || next.lastMsgId === page.lastMsgId)) break;
     page = next;
   }
-  return { msgs, more, count: msgs.length };
+  return { msgs, more, count: msgs.length, pages, debug };
 }
 
 // Đọc lại lịch sử thì CHẶT hơn luồng trực tiếp (người dùng yêu cầu): không
@@ -306,8 +315,11 @@ export function createRecovery({ getApi, getRoutes, getRoute, wasSeen, handleBat
         label: route.label,
         fetched: hist.msgs.length,
         // Tin cũ nhất đọc được vẫn MỚI hơn mốc "từ" -> có thể còn ảnh cũ hơn
-        // đã trôi khỏi tầm đọc của Zalo.
-        complete: oldest != null ? oldest <= fromMs || !hist.more : true,
+        // đã trôi khỏi tầm đọc của Zalo. Đọc ra RỖNG thì KHÔNG coi là đủ: nhóm
+        // đang hoạt động mà 0 tin nghĩa là không đọc được, không phải "không có gì".
+        complete: oldest != null ? oldest <= fromMs || !hist.more : false,
+        debug: hist.debug,
+        pages: hist.pages,
         oldest,
         sessions,
       };
