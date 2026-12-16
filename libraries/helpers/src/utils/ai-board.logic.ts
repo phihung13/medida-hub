@@ -94,6 +94,13 @@ export const addWeeks = (start?: string, weeks?: string) => {
   return d.toISOString().slice(0, 10);
 };
 
+// Ô PRD có thể chứa nhiều link (mỗi dòng một link, hoặc cách nhau bằng dấu cách/phẩy).
+export const prdLinks = (prd?: string): string[] =>
+  String(prd || '')
+    .split(/[\s,;]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
 // Nhận loại tài liệu PRD từ link, chỉ để hiện nhãn cho dễ nhìn.
 export const prdKind = (url?: string): string => {
   const u = String(url || '').trim();

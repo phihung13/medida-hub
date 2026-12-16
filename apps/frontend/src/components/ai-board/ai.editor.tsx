@@ -15,6 +15,7 @@ import {
   addWeeks,
   checkAiLimit,
   prdKind,
+  prdLinks,
   commentWindowName,
   inCommentWindow,
   weekOf,
@@ -288,11 +289,11 @@ export const AiEditorSheet: FC<{
             <input id={fid('domain')} className={inputCls} value={f.domain} onChange={set('domain')} placeholder="VD: bevui.truongvietanh.com" />
           </Field>
           <Field
-            label={`PRD${f.prd.trim() ? ` · ${prdKind(f.prd)}` : ''}`}
+            label={`PRD${prdLinks(f.prd).length ? ` · ${prdLinks(f.prd).length > 1 ? prdLinks(f.prd).length + ' link' : prdKind(f.prd)}` : ''}`}
             htmlFor={fid('prd')}
-            help="Dán link tài liệu yêu cầu sản phẩm: Google Drive / Docs / Sheets, artifact Claude, hoặc link file html, word, excel (để file trên Drive rồi dán link chia sẻ)."
+            help="Dán link tài liệu yêu cầu sản phẩm: Google Drive / Docs / Sheets, artifact Claude, hoặc link file html, word, excel (để file trên Drive rồi dán link chia sẻ). Nhiều file thì mỗi dòng một link."
           >
-            <input id={fid('prd')} className={inputCls} value={f.prd} onChange={set('prd')} placeholder="VD: https://docs.google.com/document/d/…" />
+            <textarea id={fid('prd')} rows={Math.min(5, Math.max(2, prdLinks(f.prd).length + 1))} className={clsx(inputCls, 'h-auto py-[7px]')} value={f.prd} onChange={set('prd')} placeholder={'VD: https://docs.google.com/document/d/…\nMỗi file một dòng'} />
           </Field>
         </Fieldset>
 
