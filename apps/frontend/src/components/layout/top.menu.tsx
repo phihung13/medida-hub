@@ -156,6 +156,21 @@ export const useMenuItem = () => {
       path: '/ai-board',
     },
     {
+      name: t('marketing_board', 'Marketing'),
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M4 10v4h3l8 5V5l-8 5H4Zm14-1.5a5 5 0 0 1 0 7M7 14l1.5 6H11l-1.2-5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/marketing-board',
+    },
+    {
       name: 'Agent',
       icon: (
         <svg

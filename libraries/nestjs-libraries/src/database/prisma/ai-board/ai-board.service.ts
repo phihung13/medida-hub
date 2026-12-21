@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { AiBoardRepository } from '@gitroom/nestjs-libraries/database/prisma/ai-board/ai-board.repository';
 import {
   AiProject,
+  BoardId,
+  boardOf,
   PROJECT_FIELDS,
   checkAiLimit,
   mergeAiConfig,
@@ -26,13 +28,15 @@ type Author = { userId: string | null; author: string };
 export class AiBoardService {
   constructor(private _repository: AiBoardRepository) {}
 
-  async getConfig(orgId: string) {
-    return mergeAiConfig((await this._repository.getConfig(orgId))?.data);
+  // Một bản ghi cài đặt mỗi org: bảng AI ở gốc, bảng Marketing nằm trong khoá `mkt`.
+  async getConfig(orgId: string, board: BoardId = 'ai') {
+    const raw = ((await this._repository.getConfig(orgId))?.data || {}) as any;
+    return mergeAiConfig(board === 'mkt' ? raw.mkt : raw, board);
   }
 
-  async saveConfig(orgId: string, input: any) {
-    const next = sanitizeAiConfig(input);
-    const orphan = (await this.listProjects(orgId)).find(
+  async saveConfig(orgId: string, input: any, board: BoardId = 'ai') {
+    const next = sanitizeAiConfig(input, board);
+    const orphan = (await this.listProjects(orgId, board)).find(
       (p) => !next.stages.some((s) => s.id === p.status)
     );
     if (orphan) {
@@ -40,7 +44,11 @@ export class AiBoardService {
         `Không xoá được cột đang có dự án (“${orphan.name}”). Chuyển dự án sang cột khác trước.`
       );
     }
-    await this._repository.saveConfig(orgId, next);
+    const raw = ((await this._repository.getConfig(orgId))?.data || {}) as any;
+    await this._repository.saveConfig(
+      orgId,
+      board === 'mkt' ? { ...raw, mkt: next } : { ...next, ...(raw.mkt ? { mkt: raw.mkt } : {}) }
+    );
     return next;
   }
 
@@ -78,7 +86,7 @@ export class AiBoardService {
     return this._notesDone.get(orgId)!;
   }
 
-  async listProjects(orgId: string): Promise<AiProject[]> {
+  async listProjects(orgId: string, board: BoardId = 'ai'): Promise<AiProject[]> {
     await this.moveNotes(orgId);
     const [rows, dates] = await Promise.all([
       this._repository.listProjects(orgId),
@@ -89,7 +97,7 @@ export class AiBoardService {
       if (!datesOf.has(c.projectId)) datesOf.set(c.projectId, []);
       datesOf.get(c.projectId)!.push(c.createdAt.toISOString());
     }
-    return rows.map((row) => ({
+    return rows.filter((row) => boardOf((row.data as any)?.board) === board).map((row) => ({
       ...(row.data as any),
       id: row.id,
       status: row.status,
@@ -106,9 +114,10 @@ export class AiBoardService {
     orgId: string,
     id: string | null,
     body: Record<string, any>,
-    by: Author = { userId: null, author: 'Agent MCP' }
+    by: Author = { userId: null, author: 'Agent MCP' },
+    board: BoardId = 'ai'
   ) {
-    const [config, projects] = await Promise.all([this.getConfig(orgId), this.listProjects(orgId)]);
+    const [config, projects] = await Promise.all([this.getConfig(orgId, board), this.listProjects(orgId, board)]);
     const base = id ? projects.find((p) => p.id === id) : undefined;
     if (id && !base) {
       throw new NotFoundException('Không tìm thấy dự án.');
@@ -131,11 +140,12 @@ export class AiBoardService {
     if (full) {
       throw new BadRequestException(full);
     }
+    const stored = board === 'ai' ? data : { ...data, board };
     let pid = base?.id;
     if (!pid) {
-      pid = (await this._repository.createProject(orgId, status, data)).id;
+      pid = (await this._repository.createProject(orgId, status, stored)).id;
     } else {
-      await this._repository.updateProject(orgId, pid, status, data);
+      await this._repository.updateProject(orgId, pid, status, stored);
     }
     if (notes) {
       await this._repository.createComment(orgId, pid, by.userId, by.author, notes.slice(0, 5000));
@@ -153,7 +163,7 @@ export class AiBoardService {
   // Nạp danh sách từ sheet, chỉ khi bảng đang trống. Dữ liệu cũ được phép vượt
   // giới hạn; luật chỉ chặn việc đưa thêm vào.
   async seed(orgId: string) {
-    if ((await this._repository.listProjects(orgId)).length) {
+    if ((await this.listProjects(orgId)).length) {
       throw new BadRequestException('Bảng đã có dự án, không nạp đè.');
     }
     await this._repository.createProjects(
@@ -217,7 +227,7 @@ export class AiBoardService {
     if (!text) {
       throw new BadRequestException('Bình luận đang trống.');
     }
-    if (!(await this.listProjects(orgId)).some((p) => p.id === projectId)) {
+    if (!(await this._repository.listProjects(orgId)).some((p) => p.id === projectId)) {
       throw new NotFoundException('Không tìm thấy dự án.');
     }
     return this._repository.createComment(orgId, projectId, userId, author, text.slice(0, 5000));

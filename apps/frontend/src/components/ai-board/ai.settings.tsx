@@ -129,7 +129,7 @@ export const AiSettingsSheet: FC<{
                 onChange={(e) => setRules((p) => ({ ...p, scope: e.target.value as AiConfig['limitScope'] }))}
               >
                 <option value="nguoi">Mỗi người</option>
-                <option value="team">Cả team AI</option>
+                <option value="team">Cả team</option>
               </select>
             </Field>
           </div>

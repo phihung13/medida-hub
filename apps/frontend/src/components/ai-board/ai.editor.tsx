@@ -22,6 +22,7 @@ import {
   weekOf,
 } from '@gitroom/helpers/utils/ai-board.logic';
 import { useAiApi, useAiComments } from './ai-board.hooks';
+import { useBoard } from './board.context';
 
 // ============================================================================
 //  Khung sửa dự án — CHÉP NGUYÊN khung media-board/editor.sheet.tsx (nhóm
@@ -160,6 +161,7 @@ export const AiEditorSheet: FC<{
   cmtWindow?: string;
 }> = ({ config, projects, id, preset = {}, errMsg = '', onClose, onCreate, onSet, onDelete, onComment, cmtWindow = RECENT }) => {
   const uid = useId();
+  const { meta } = useBoard();
   const base = id ? projects.find((p) => p.id === id) || null : null;
   // Khởi tạo form đúng 1 lần khi mở sheet (sheet được mount lại cho mỗi thẻ).
   const [f, setF] = useState<Form>(() => {
@@ -312,11 +314,11 @@ export const AiEditorSheet: FC<{
           <Field label="Tên dự án" htmlFor={fid('name')}>
             <input id={fid('name')} autoFocus required className={inputCls} value={f.name} onChange={set('name')} placeholder="VD: Chatbot tuyển sinh" />
           </Field>
-          <Field label="Domain / link" htmlFor={fid('domain')} help="Link sản phẩm hoặc tên miền — trên thẻ bấm được để mở.">
+          <Field label={meta.linkLabel} htmlFor={fid('domain')} help={meta.linkHelp}>
             <input id={fid('domain')} className={inputCls} value={f.domain} onChange={set('domain')} placeholder="VD: bevui.truongvietanh.com" />
           </Field>
           <Field
-            label={`PRD${prdLinks(f.prd).length ? ` · ${prdLinks(f.prd).length > 1 ? prdLinks(f.prd).length + ' link' : prdKind(f.prd)}` : ''}`}
+            label={`${meta.docLabel}${prdLinks(f.prd).length ? ` · ${prdLinks(f.prd).length > 1 ? prdLinks(f.prd).length + ' link' : prdKind(f.prd)}` : ''}`}
             htmlFor={fid('prd')}
             help="Dán link tài liệu yêu cầu sản phẩm: Google Drive / Docs / Sheets, artifact Claude, hoặc link file html, word, excel (để file trên Drive rồi dán link chia sẻ). Nhiều file thì mỗi dòng một link."
           >
@@ -371,8 +373,8 @@ export const AiEditorSheet: FC<{
             <Field label="Người phụ trách (PIC)" htmlFor={fid('pic')}>
               <input id={fid('pic')} list={L.people} className={inputCls} value={f.pic} onChange={set('pic')} placeholder="VD: hung.nguyen" />
             </Field>
-            <Field label="Giá trị" htmlFor={fid('value')}>
-              <input id={fid('value')} className={inputCls} value={f.value} onChange={set('value')} placeholder="Lợi ích dự án mang lại" />
+            <Field label={meta.valueLabel} htmlFor={fid('value')}>
+              <input id={fid('value')} className={inputCls} value={f.value} onChange={set('value')} placeholder={meta.valueHint} />
             </Field>
           </div>
         </Fieldset>

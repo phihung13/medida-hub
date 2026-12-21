@@ -11,6 +11,7 @@ import { AI_TOPIC } from '@gitroom/frontend/components/media-board/mcp.guide';
 import {
   AiConfig,
   AiProject,
+  BoardId,
   RECENT,
   checkAiLimit,
   commentWindowName,
@@ -24,6 +25,7 @@ import { AiKanbanView, QuickAddResult, aiAlerts } from './ai.kanban';
 import { AiListView } from './ai.list';
 import { AiEditorSheet } from './ai.editor';
 import { AiSettingsSheet } from './ai.settings';
+import { BoardContext, useBoard } from './board.context';
 
 // ============================================================================
 //  Bảng dự án team AI — CHÉP NGUYÊN khung media-board.component.tsx (đầu trang,
@@ -102,7 +104,14 @@ const Select: FC<{
 
 const csvCell = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
-export const AiBoardComponent: FC = () => {
+export const AiBoardComponent: FC<{ board?: BoardId }> = ({ board = 'ai' }) => (
+  <BoardContext.Provider value={board}>
+    <Board />
+  </BoardContext.Provider>
+);
+
+const Board: FC = () => {
+  const { id: board, meta } = useBoard();
   const toaster = useToaster();
   const toast = useCallback((m: string, ok = true) => toaster.show(m, ok ? 'success' : 'warning'), [toaster]);
   const cfg = useAiConfig();
@@ -137,8 +146,8 @@ export const AiBoardComponent: FC = () => {
 
   const loaded = prj.data !== undefined || !!prj.error;
   const projects = useMemo(() => prj.data || [], [prj.data]);
-  const oldCmt = useAiSheetComments(loaded && projects.length > 0);
-  const config: AiConfig = useMemo(() => mergeAiConfig(cfg.data), [cfg.data]);
+  const oldCmt = useAiSheetComments(board === 'ai' && loaded && projects.length > 0);
+  const config: AiConfig = useMemo(() => mergeAiConfig(cfg.data, board), [cfg.data, board]);
   const stageOf = useCallback((p: AiProject) => config.stages.find((s) => s.id === p.status), [config]);
 
   /* ---------- bộ lọc ---------- */
@@ -279,14 +288,14 @@ export const AiBoardComponent: FC = () => {
   const exportCsv = useCallback(() => {
     const head = [
       'Dự án',
-      'Domain / link',
-      'PRD',
+      meta.linkLabel,
+      meta.docLabel,
       'Phụ trách',
       'Giai đoạn',
       'Bắt đầu',
       'Thời lượng (tuần)',
       'Hạn',
-      'Giá trị',
+      meta.valueLabel,
       'Bình luận mới nhất',
       'Số bình luận',
       `Bình luận ${commentWindowName(cw)}`,
@@ -313,12 +322,12 @@ export const AiBoardComponent: FC = () => {
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = u;
-    a.download = `du-an-team-ai-${today()}.csv`;
+    a.download = `du-an-team-${board}-${today()}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 2000);
-  }, [visible, stageOf, cw]);
+  }, [visible, stageOf, cw, board, meta]);
 
   const addProject = () => openEditor(null, fp ? { pic: fp } : {});
 
@@ -395,7 +404,7 @@ export const AiBoardComponent: FC = () => {
       <header className="border-b border-newBgLineColor px-[16px]">
         <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[10px] py-[12px]">
           <h1 className="m-0 text-[18px] font-[800] tracking-[-.01em]">
-            Dự án team AI
+            {meta.title}
             <small className="block text-[12px] font-[500] text-textItemBlur tracking-normal">
               {config.stages.map((s) => s.name).join(' → ')} · Trường Việt Anh
             </small>
@@ -421,6 +430,7 @@ export const AiBoardComponent: FC = () => {
             Cài đặt cột
           </button>
           {/* Lối vào kín đáo: kết nối agent AI qua MCP (tạo khoá + hướng dẫn + file tải) */}
+          {board === 'ai' && (
           <button
             type="button"
             title="Kết nối agent AI (MCP)"
@@ -438,6 +448,7 @@ export const AiBoardComponent: FC = () => {
               />
             </svg>
           </button>
+          )}
           <button type="button" className={btnCls('primary')} onClick={addProject}>
             + Thêm dự án
           </button>
@@ -517,7 +528,7 @@ export const AiBoardComponent: FC = () => {
             Không tải được dữ liệu bảng dự án. Tải lại trang để tiếp tục.
           </div>
         )}
-        {loaded && !projects.length && !prj.error && (
+        {board === 'ai' && loaded && !projects.length && !prj.error && (
           <div className="bg-btnPrimary/10 px-[12px] py-[10px] rounded-[8px] text-[13px] mt-[4px] mb-[6px] flex flex-wrap items-center gap-[10px]">
             Bảng đang trống. Có thể nạp danh sách dự án từ sheet “AI Project tracking” (tuần 27/11).
             <button type="button" className={btnCls('primary', true)} disabled={seeding} onClick={seed}>

@@ -3,21 +3,22 @@
 import { FC, Fragment, useState } from 'react';
 import { fmt, sevOf } from '@gitroom/frontend/components/media-board/logic';
 import { ExtLink, Pill, btnCls } from '@gitroom/frontend/components/media-board/ui';
-import { AiConfig, AiProject, RECENT, commentWindowName, commentsIn, prdKind, prdLinks } from '@gitroom/helpers/utils/ai-board.logic';
+import { useBoard } from './board.context';
+import { BOARDS, AiConfig, AiProject, RECENT, commentWindowName, commentsIn, prdKind, prdLinks } from '@gitroom/helpers/utils/ai-board.logic';
 import { aiAlerts, projectUrl } from './ai.kanban';
 
 // Danh sách dự án — CHÉP NGUYÊN khung media-board/list.tsx (nhóm, sắp xếp theo
 // cột, Tải CSV), nhóm theo giai đoạn thay cho luồng.
 
-const LIST_COLS: [string, string][] = [
+const listCols = (meta: (typeof BOARDS)['ai']): [string, string][] => [
   ['name', 'Dự án'],
-  ['domain', 'Domain / link'],
-  ['prd', 'PRD'],
+  ['domain', meta.linkLabel],
+  ['prd', meta.docLabel],
   ['pic', 'Phụ trách'],
   ['startDate', 'Bắt đầu'],
   ['durationWeeks', 'Thời lượng'],
   ['requiredDate', 'Hạn'],
-  ['value', 'Giá trị'],
+  ['value', meta.valueLabel],
   ['status', 'Giai đoạn'],
   ['comments', 'Bình luận'],
 ];
@@ -33,6 +34,8 @@ export const AiListView: FC<{
   onCsv: () => void;
   cmtWindow?: string;
 }> = ({ config, list, loaded, onOpen, onCsv, cmtWindow = RECENT }) => {
+  const { meta } = useBoard();
+  const LIST_COLS = listCols(meta);
   const [showDone, setShowDone] = useState(false);
   const [sortKey, setSortKey] = useState('requiredDate');
   const [sortDir, setSortDir] = useState(1);

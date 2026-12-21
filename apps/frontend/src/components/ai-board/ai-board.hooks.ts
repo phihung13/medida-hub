@@ -3,21 +3,24 @@
 import { useCallback } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useBoard } from './board.context';
 import type { AiComment, AiConfig, AiProject } from '@gitroom/helpers/utils/ai-board.logic';
 
 const REFRESH_MS = 10000;
 
 export const useAiConfig = () => {
   const fetch = useFetch();
-  return useSWR<AiConfig>('/ai-board/config', async (u: string) => (await fetch(u)).json(), {
+  const { qs } = useBoard();
+  return useSWR<AiConfig>('/ai-board/config' + qs, async (u: string) => (await fetch(u)).json(), {
     refreshInterval: REFRESH_MS,
   });
 };
 
 export const useAiProjects = () => {
   const fetch = useFetch();
+  const { qs } = useBoard();
   return useSWR<AiProject[]>(
-    '/ai-board/projects',
+    '/ai-board/projects' + qs,
     async (u: string) => {
       const r = await (await fetch(u)).json();
       return Array.isArray(r) ? r : [];
@@ -53,10 +56,11 @@ export const useAiSheetComments = (enabled: boolean) => {
 
 export const useAiApi = () => {
   const fetch = useFetch();
+  const { qs } = useBoard();
   // Lỗi từ backend (vd chạm giới hạn) được ném ra nguyên câu để hiện cho người dùng.
   return useCallback(
     async (url: string, method: string, body?: any) => {
-      const res = await fetch(`/ai-board${url}`, {
+      const res = await fetch(`/ai-board${url}${qs}`, {
         method,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
@@ -68,6 +72,6 @@ export const useAiApi = () => {
       }
       return out;
     },
-    [fetch]
+    [fetch, qs]
   );
 };
