@@ -53,6 +53,7 @@ const FIELDS: [string, keyof MediaCard][] = [
   ['kenh_chinh', 'channel'],
   ['kenh_phu', 'subChannels'],
   ['nguoi_phu_trach', 'assignee'],
+  ['nguoi_cung_lam', 'members'],
   ['chu_luong', 'streamOwner'],
   ['nguoi_duyet', 'reviewer'],
   ['muc_tieu', 'goal'],
@@ -70,6 +71,7 @@ const FIELDS: [string, keyof MediaCard][] = [
 ];
 
 const cardFields = {
+  nguoi_cung_lam: z.string().optional().describe('Người cùng làm ngoài người phụ trách, cách nhau dấu phẩy'),
   tieu_de: z.string().optional().describe('Tiêu đề video'),
   luong: z
     .string()

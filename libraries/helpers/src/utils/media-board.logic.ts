@@ -7,6 +7,8 @@
 //  createBoard(cards, config) trả về đúng bộ hàm cũ đã gắn sẵn ngữ cảnh.
 // ============================================================================
 
+import { joinMembers, membersOf } from './members';
+
 export type StatusId =
   | 'kich-ban'
   | 'cho-quay'
@@ -32,6 +34,7 @@ export interface MediaCard {
   channel?: string;
   subChannels?: string[] | string;
   assignee?: string;
+  members?: string; // người cùng làm, "a, b"
   streamOwner?: string;
   reviewer?: string;
   goal?: string;
@@ -394,7 +397,7 @@ export function createBoard(cards: MediaCard[], config: MediaConfig) {
   function peopleList() {
     const s = new Set<string>(config.people || []);
     cards.forEach((c) => {
-      [c.assignee, c.streamOwner, c.reviewer].forEach((p) => p && s.add(p));
+      [c.assignee, c.streamOwner, c.reviewer, ...membersOf(c.members)].forEach((p) => p && s.add(p));
     });
     config.streams.forEach((x) => {
       [x.owner, x.reviewer].forEach((p) => p && s.add(p));
@@ -486,6 +489,7 @@ export function normalizeCardInput(d: Partial<MediaCard>): Partial<MediaCard> {
     format: d.format === 'dai' ? 'dai' : 'ngan',
     channel: t(d.channel),
     assignee: t(d.assignee),
+    members: joinMembers(d.members),
     streamOwner: t(d.streamOwner),
     reviewer: t(d.reviewer),
     status: d.status || 'kich-ban',
@@ -661,7 +665,7 @@ export function filterCards(board: Board, cards: MediaCard[], f: CardFilter) {
   return cards.filter((c) => {
     if (f.stream && c.stream !== f.stream) return false;
     if (f.subseries && c.subseries !== f.subseries) return false;
-    if (f.person && c.assignee !== f.person && board.ownerOf(c) !== f.person && board.reviewerOf(c) !== f.person) return false;
+    if (f.person && c.assignee !== f.person && board.ownerOf(c) !== f.person && board.reviewerOf(c) !== f.person && !membersOf(c.members).includes(f.person)) return false;
     if (f.format && c.format !== f.format) return false;
     if (qq && !`${c.episode} ${c.title} ${c.notes} ${c.goal} ${c.stream} ${c.subseries}`.toLowerCase().includes(qq)) return false;
     if (f.alert) {

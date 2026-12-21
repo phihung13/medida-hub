@@ -131,7 +131,10 @@ export const ListView: FC<{
                           {c.format === 'dai' ? 'Dài' : 'Ngắn'}
                           {c.duration ? ' ' + c.duration + '′' : ''}
                         </td>
-                        <td className={cell}>{c.assignee || '—'}</td>
+                        <td className={cell}>
+                          {c.assignee || '—'}
+                          {!!c.members && <div className="text-textItemBlur">+ {c.members}</div>}
+                        </td>
                         <td className={`${cell} ${mono}`}>{fmt(c.publishDate)}</td>
                         <td className={`${cell} ${mono}`}>
                           {fmt(c.shootDate)}

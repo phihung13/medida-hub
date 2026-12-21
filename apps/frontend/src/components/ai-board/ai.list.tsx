@@ -127,7 +127,10 @@ export const AiListView: FC<{
                           <td className={cell}>
                             {prdLinks(p.prd).map((l, i) => (projectUrl(l) ? <span key={i} className="mr-[6px]"><ExtLink href={projectUrl(l) as string}>{prdKind(l)}</ExtLink></span> : null))}
                           </td>
-                          <td className={cell}>{p.pic || '—'}</td>
+                          <td className={cell}>
+                            {p.pic || '—'}
+                            {!!p.members && <div className="text-textItemBlur">+ {p.members}</div>}
+                          </td>
                           <td className={`${cell} ${mono}`}>{fmt(p.startDate)}</td>
                           <td className={`${cell} ${mono}`}>{p.durationWeeks ? p.durationWeeks + ' tuần' : '—'}</td>
                           <td className={`${cell} ${mono}`}>{fmt(p.requiredDate)}</td>

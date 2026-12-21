@@ -1,5 +1,6 @@
 'use client';
 
+import { PeoplePicker } from './people.picker';
 import { FC, FormEvent, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
@@ -37,6 +38,7 @@ type Form = {
   publishDate: string;
   publishUrl: string;
   assignee: string;
+  members: string;
   streamOwner: string;
   reviewer: string;
   goal: string;
@@ -82,6 +84,7 @@ export const EditorSheet: FC<{
       publishDate: s(c.publishDate),
       publishUrl: s(c.publishUrl),
       assignee: s(c.assignee),
+      members: s(c.members),
       streamOwner: s(c.streamOwner),
       reviewer: s(c.reviewer),
       goal: s(c.goal),
@@ -315,6 +318,9 @@ export const EditorSheet: FC<{
           <div className="grid grid-cols-2 max-[520px]:grid-cols-1 gap-[12px]">
             <Field label="Người phụ trách (quay/dựng)" htmlFor={fid('assignee')}>
               <input id={fid('assignee')} list={L.people} className={inputCls} value={f.assignee} onChange={set('assignee')} />
+            </Field>
+            <Field label="Người cùng làm" htmlFor={fid('members')}>
+              <PeoplePicker id={fid('members')} value={f.members} options={board.peopleList()} exclude={f.assignee.trim()} onChange={(v) => setF((p) => ({ ...p, members: v }))} />
             </Field>
             <Field label="Người chủ luồng" htmlFor={fid('owner')}>
               <input id={fid('owner')} list={L.people} className={inputCls} value={f.streamOwner} onChange={set('streamOwner')} placeholder="Theo luồng nếu để trống" />
