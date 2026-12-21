@@ -99,7 +99,8 @@ export const prdLinks = (prd?: string): string[] =>
   String(prd || '')
     .split(/[\s,;]+/)
     .map((x) => x.trim())
-    .filter(Boolean);
+    // Chỉ giữ link (người dùng có thể gõ kèm chữ mô tả).
+    .filter((x) => /^(https?:\/\/|[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/|$))/i.test(x));
 
 // Nhận loại tài liệu PRD từ link, chỉ để hiện nhãn cho dễ nhìn.
 export const prdKind = (url?: string): string => {
