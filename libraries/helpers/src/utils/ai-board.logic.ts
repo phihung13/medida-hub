@@ -147,7 +147,46 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   ],
 };
 
-export const sanitizeAiConfig = (input: any): AiConfig => {
+// ---- Nhiều bảng dùng chung một khung: 'ai' (team AI) và 'mkt' (team Marketing) ----
+export type BoardId = 'ai' | 'mkt';
+export const boardOf = (v: any): BoardId => (v === 'mkt' ? 'mkt' : 'ai');
+
+export const BOARDS = {
+  ai: {
+    title: 'Dự án team AI',
+    path: '/ai-board',
+    linkLabel: 'Domain / link',
+    linkHelp: 'Link sản phẩm hoặc tên miền — trên thẻ bấm được để mở.',
+    docLabel: 'PRD',
+    valueLabel: 'Giá trị',
+    valueHint: 'Lợi ích dự án mang lại',
+    config: DEFAULT_AI_CONFIG,
+  },
+  mkt: {
+    title: 'Dự án team Marketing',
+    path: '/marketing-board',
+    linkLabel: 'Link sản phẩm / bài đăng',
+    linkHelp: 'Link landing page, bài đăng hoặc thư mục sản phẩm — trên thẻ bấm được để mở.',
+    docLabel: 'Brief',
+    valueLabel: 'Mục tiêu / KPI',
+    valueHint: 'VD: 200 lead, 50 đăng ký tham quan',
+    config: {
+      limit: 3,
+      limitScope: 'nguoi',
+      stages: [
+        { id: 'idea', name: 'Ý tưởng', color: '#8B93A1' },
+        { id: 'plan', name: 'Lên kế hoạch', color: '#8B5CF6' },
+        { id: 'doing', name: 'Đang làm', color: '#1E6FD9' },
+        { id: 'review', name: 'Chờ duyệt', color: '#E8A33D' },
+        { id: 'running', name: 'Đang chạy', color: '#1E6FD9' },
+        { id: 'done', name: 'Hoàn thành', color: '#2FB37A', done: true },
+        { id: 'paused', name: 'Tạm dừng', color: '#FF5A52' },
+      ],
+    } as AiConfig,
+  },
+};
+
+export const sanitizeAiConfig = (input: any, board: BoardId = 'ai'): AiConfig => {
   const seen: Record<string, boolean> = {};
   const stages: AiStage[] = [];
   for (const s of Array.isArray(input?.stages) ? input.stages : []) {
@@ -165,14 +204,14 @@ export const sanitizeAiConfig = (input: any): AiConfig => {
   }
   const limit = Math.floor(Number(input?.limit));
   return {
-    stages: stages.length ? stages : DEFAULT_AI_CONFIG.stages,
-    limit: limit >= 1 && limit <= 99 ? limit : DEFAULT_AI_CONFIG.limit,
+    stages: stages.length ? stages : BOARDS[board].config.stages,
+    limit: limit >= 1 && limit <= 99 ? limit : BOARDS[board].config.limit,
     limitScope: input?.limitScope === 'team' ? 'team' : 'nguoi',
   };
 };
 
-export const mergeAiConfig = (saved: any): AiConfig =>
-  sanitizeAiConfig({ ...DEFAULT_AI_CONFIG, ...(saved || {}) });
+export const mergeAiConfig = (saved: any, board: BoardId = 'ai'): AiConfig =>
+  sanitizeAiConfig({ ...BOARDS[board].config, ...(saved || {}) }, board);
 
 const picKey = (p?: string) => (p || '').trim().toLowerCase();
 

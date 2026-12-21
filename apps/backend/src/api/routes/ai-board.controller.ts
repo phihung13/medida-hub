@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Organization, User } from '@prisma/client';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -9,6 +9,7 @@ import {
   AiCommentDto,
   AiProjectDto,
 } from '@gitroom/nestjs-libraries/dtos/ai-board/ai-board.dto';
+import { boardOf } from '@gitroom/helpers/utils/ai-board.logic';
 
 const by = (user: User) => ({ userId: user.id, author: user.name || user.email.split('@')[0] });
 
@@ -18,27 +19,32 @@ export class AiBoardController {
   constructor(private _aiBoardService: AiBoardService) {}
 
   @Get('/config')
-  getConfig(@GetOrgFromRequest() org: Organization) {
-    return this._aiBoardService.getConfig(org.id);
+  getConfig(@GetOrgFromRequest() org: Organization, @Query('board') board?: string) {
+    return this._aiBoardService.getConfig(org.id, boardOf(board));
   }
 
   @Put('/config')
-  saveConfig(@GetOrgFromRequest() org: Organization, @Body() body: AiBoardConfigDto) {
-    return this._aiBoardService.saveConfig(org.id, body);
+  saveConfig(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: AiBoardConfigDto,
+    @Query('board') board?: string
+  ) {
+    return this._aiBoardService.saveConfig(org.id, body, boardOf(board));
   }
 
   @Get('/projects')
-  listProjects(@GetOrgFromRequest() org: Organization) {
-    return this._aiBoardService.listProjects(org.id);
+  listProjects(@GetOrgFromRequest() org: Organization, @Query('board') board?: string) {
+    return this._aiBoardService.listProjects(org.id, boardOf(board));
   }
 
   @Post('/projects')
   createProject(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
-    @Body() body: AiProjectDto
+    @Body() body: AiProjectDto,
+    @Query('board') board?: string
   ) {
-    return this._aiBoardService.saveProject(org.id, null, body, by(user));
+    return this._aiBoardService.saveProject(org.id, null, body, by(user), boardOf(board));
   }
 
   @Post('/seed')
@@ -61,9 +67,10 @@ export class AiBoardController {
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @Param('id') id: string,
-    @Body() body: AiProjectDto
+    @Body() body: AiProjectDto,
+    @Query('board') board?: string
   ) {
-    return this._aiBoardService.saveProject(org.id, id, body, by(user));
+    return this._aiBoardService.saveProject(org.id, id, body, by(user), boardOf(board));
   }
 
   @Delete('/projects/:id')

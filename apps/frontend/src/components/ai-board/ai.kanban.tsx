@@ -19,6 +19,7 @@ import {
   commentWindowName,
   commentsIn,
 } from '@gitroom/helpers/utils/ai-board.logic';
+import { useBoard } from './board.context';
 
 // ============================================================================
 //  Kanban Bảng dự án team AI — CHÉP NGUYÊN khung media-board/board.kanban.tsx
@@ -193,6 +194,7 @@ const Card: FC<{
     [p.id]
   );
   drag(ref);
+  const { meta } = useBoard();
   const a = aiAlerts(p, stage),
     sev = sevOf(a);
   const idx = stages.findIndex((s) => s.id === stage.id);
@@ -271,12 +273,12 @@ const Card: FC<{
             </span>
           )
         ) : (
-          <span className="break-all">{p.domain || 'Chưa có domain'}</span>
+          <span className="break-all">{p.domain || 'Chưa có link'}</span>
         )}
       </div>
       {prdLinks(p.prd).some((l) => projectUrl(l)) && (
         <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-[12px]">
-          <span className="font-[700] text-textItemBlur">PRD:</span>
+          <span className="font-[700] text-textItemBlur">{meta.docLabel}:</span>
           {prdLinks(p.prd).map((l, i) =>
             projectUrl(l) ? (
               <a key={i} href={projectUrl(l)} target="_blank" rel="noopener noreferrer" className="text-btnPrimary underline" onClick={(e) => e.stopPropagation()}>
@@ -315,7 +317,7 @@ const Card: FC<{
             <dt className="text-textItemBlur">Giai đoạn</dt>
             <dd className="m-0 text-[11.5px]">{stage.name}</dd>
           </dl>
-          {p.value && <div className="text-[12px] text-textItemBlur">Giá trị: {p.value}</div>}
+          {p.value && <div className="text-[12px] text-textItemBlur">{meta.valueLabel}: {p.value}</div>}
           {p.lastComment && (
             <div className="text-[12px] text-textItemBlur line-clamp-2 break-words">
               💬 <b className="text-textColor">{p.lastComment.author}:</b> {p.lastComment.content}
