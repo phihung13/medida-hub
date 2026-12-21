@@ -13,6 +13,7 @@ import {
   AiStage,
   RECENT,
   addWeeks,
+  weeksBetween,
   prdKind,
   prdLinks,
   checkAiLimit,
@@ -61,7 +62,7 @@ export const aiAlerts = (p: AiProject, stage?: AiStage, t = today()): Alert[] =>
   if (p.requiredDate) {
     const d = diffDays(t, p.requiredDate);
     if (d < 0) a.push(['red', `Quá hạn ${-d} ngày (hạn ${fmt(p.requiredDate)})`]);
-    else if (d <= 7) a.push(['amber', d === 0 ? 'Đến hạn hôm nay' : `Còn ${d} ngày đến hạn`]);
+    else if (d <= 3) a.push([d <= 1 ? 'red' : 'amber', d === 0 ? 'Đến hạn hôm nay' : `Còn ${d} ngày đến hạn`]);
   } else if (stage?.limited) a.push(['amber', 'Đang chạy nhưng chưa có hạn hoàn thành']);
   if (!p.pic) a.push(['amber', 'Chưa gán người phụ trách']);
   return a;
@@ -298,6 +299,7 @@ const Card: FC<{
         <>
           <div className="flex flex-wrap gap-x-[10px] gap-y-[4px] text-[12px] text-textItemBlur">
             <span>Phụ trách: {p.pic || '—'}</span>
+            {!!p.members && <span>Cùng làm: {p.members}</span>}
             <span>
               Bình luận: {p.commentCount || 0}
               {fresh > 0 && <b className="text-[#FF5A52] font-[700]"> · {fresh} mới</b>}

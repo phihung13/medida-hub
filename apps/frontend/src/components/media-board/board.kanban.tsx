@@ -303,6 +303,7 @@ const Card: FC<{
         <>
           <div className="flex flex-wrap gap-x-[10px] gap-y-[4px] text-[12px] text-textItemBlur">
             <span>Phụ trách: {c.assignee || '—'}</span>
+            {!!c.members && <span>Cùng làm: {c.members}</span>}
             <span>Duyệt: {board.reviewerOf(c) || '—'}</span>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-[8px] gap-y-[1px] text-[12px] m-0">

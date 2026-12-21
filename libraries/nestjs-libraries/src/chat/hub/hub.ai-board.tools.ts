@@ -44,6 +44,7 @@ export class HubAiBoardTools implements HubToolGroup {
           domain: z.string().optional(),
           prd: z.string().optional().describe('Link tài liệu PRD, nhiều link thì mỗi dòng một link (Drive/Docs/Sheets/file html, word, excel/artifact Claude)'),
           pic: z.string().optional().describe('Người phụ trách'),
+          members: z.string().optional().describe('Người cùng làm, cách nhau dấu phẩy'),
           value: z.string().optional().describe('Giá trị'),
           startDate: z.string().optional().describe('Ngày bắt đầu YYYY-MM-DD'),
           durationWeeks: z.string().optional().describe('Số tuần'),

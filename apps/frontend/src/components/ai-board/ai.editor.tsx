@@ -14,6 +14,7 @@ import {
   AiProject,
   RECENT,
   addWeeks,
+  weeksBetween,
   checkAiLimit,
   prdKind,
   prdLinks,
@@ -23,6 +24,8 @@ import {
 } from '@gitroom/helpers/utils/ai-board.logic';
 import { useAiApi, useAiComments } from './ai-board.hooks';
 import { useBoard } from './board.context';
+import { PeoplePicker } from '@gitroom/frontend/components/media-board/people.picker';
+import { joinMembers, membersOf } from '@gitroom/helpers/utils/members';
 
 // ============================================================================
 //  Khung sửa dự án — CHÉP NGUYÊN khung media-board/editor.sheet.tsx (nhóm
@@ -36,6 +39,7 @@ type Form = {
   domain: string;
   prd: string;
   pic: string;
+  members: string;
   value: string;
   startDate: string;
   durationWeeks: string;
@@ -171,9 +175,10 @@ export const AiEditorSheet: FC<{
       domain: s(c.domain),
       prd: s(c.prd),
       pic: s(c.pic),
+      members: s(c.members),
       value: s(c.value),
       startDate: s(c.startDate),
-      durationWeeks: s(c.durationWeeks),
+      durationWeeks: s(c.durationWeeks) || weeksBetween(c.startDate, c.requiredDate),
       requiredDate: s(c.requiredDate),
       status: s(c.status),
       notes: '',
@@ -242,6 +247,16 @@ export const AiEditorSheet: FC<{
   const fillDue = () => {
     if (auto) setF((p) => ({ ...p, requiredDate: auto }));
   };
+  // Đã tự chọn hạn → đổi ngày bắt đầu thì giữ hạn, tính lại số tuần.
+  const dueTyped = useRef(false);
+  const setDue = (e: { target: { value: string } }) => {
+    dueTyped.current = !!e.target.value;
+    setF((p) => {
+      const n = { ...p, requiredDate: e.target.value };
+      if (n.startDate && n.requiredDate) n.durationWeeks = weeksBetween(n.startDate, n.requiredDate);
+      return n;
+    });
+  };
   // Đổi ngày bắt đầu / số tuần: hạn đang trống hoặc đang đúng bằng hạn tự tính thì tính lại.
   const setTiming = (k: 'startDate' | 'durationWeeks') => (e: { target: { value: string } }) =>
     setF((p) => {
@@ -250,7 +265,12 @@ export const AiEditorSheet: FC<{
       // Chỉ nhập số tuần mà chưa có ngày bắt đầu: mặc định bắt đầu hôm nay rồi tự tính hạn.
       if (k === 'durationWeeks' && !n.startDate && parseFloat(String(n.durationWeeks).replace(',', '.')) > 0) n.startDate = today();
       const a = addWeeks(n.startDate, n.durationWeeks);
-      if (a && (!p.requiredDate || p.requiredDate === prevAuto)) n.requiredDate = a;
+      const keepDue = k === 'startDate' && p.requiredDate && (dueTyped.current || p.requiredDate !== prevAuto);
+      if (keepDue) n.durationWeeks = weeksBetween(n.startDate, n.requiredDate);
+      else if (a && (k === 'durationWeeks' || !p.requiredDate || p.requiredDate === prevAuto)) {
+        n.requiredDate = a;
+        if (k === 'durationWeeks') dueTyped.current = false;
+      }
       return n;
     });
 
@@ -289,7 +309,7 @@ export const AiEditorSheet: FC<{
 
   /* ---- datalist ---- */
   const L = { people: `${uid}-people` };
-  const people = [...new Set(projects.map((p) => p.pic || '').filter(Boolean))].sort();
+  const people = [...new Set(projects.flatMap((p) => [p.pic || '', ...membersOf(p.members)]).filter(Boolean))].sort();
   const fid = (k: string) => `${uid}-${k}`;
 
   return (
@@ -339,15 +359,15 @@ export const AiEditorSheet: FC<{
               <input id={fid('start')} type="date" className={inputCls} value={f.startDate} onChange={setTiming('startDate')} />
             </Field>
             <Field label="Thời lượng (tuần)" htmlFor={fid('weeks')}>
-              <input id={fid('weeks')} type="number" min="0" step="0.5" className={inputCls} value={f.durationWeeks} onChange={setTiming('durationWeeks')} />
+              <input id={fid('weeks')} type="number" min="0" step="any" className={inputCls} value={f.durationWeeks} onChange={setTiming('durationWeeks')} />
             </Field>
             <Field label="Hạn hoàn thành" htmlFor={fid('due')}>
-              <input id={fid('due')} type="date" className={inputCls} value={f.requiredDate} onChange={set('requiredDate')} />
+              <input id={fid('due')} type="date" className={inputCls} value={f.requiredDate} onChange={setDue} />
             </Field>
           </div>
           <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">
             {!auto ? (
-              'Nhập số tuần (ngày bắt đầu mặc định hôm nay) hoặc chọn ngày bắt đầu — bảng tự tính hạn hoàn thành.'
+              'Chọn ngày bắt đầu + hạn → tự tính số tuần; hoặc nhập số tuần → tự tính hạn (ngày bắt đầu mặc định hôm nay).'
             ) : (
               <>
                 Bắt đầu: <strong>{fmt(d.startDate)}</strong> · Thời lượng: <strong>{d.durationWeeks} tuần</strong> · Hạn theo thời lượng:{' '}
@@ -372,6 +392,9 @@ export const AiEditorSheet: FC<{
           <div className="grid grid-cols-2 max-[520px]:grid-cols-1 gap-[12px]">
             <Field label="Người phụ trách (PIC)" htmlFor={fid('pic')}>
               <input id={fid('pic')} list={L.people} className={inputCls} value={f.pic} onChange={set('pic')} placeholder="VD: hung.nguyen" />
+            </Field>
+            <Field label="Người cùng làm" htmlFor={fid('members')}>
+              <PeoplePicker id={fid('members')} value={f.members} options={people} exclude={f.pic.trim()} onChange={(v) => setF((p) => ({ ...p, members: v }))} />
             </Field>
             <Field label={meta.valueLabel} htmlFor={fid('value')}>
               <input id={fid('value')} className={inputCls} value={f.value} onChange={set('value')} placeholder={meta.valueHint} />

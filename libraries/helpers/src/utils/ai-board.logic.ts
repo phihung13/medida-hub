@@ -24,6 +24,7 @@ export interface AiProject {
   domain?: string;
   prd?: string; // link tài liệu PRD (Drive, Docs, Sheets, file html/word/excel, artifact Claude…)
   pic?: string;
+  members?: string; // người cùng làm, "a, b"
   value?: string;
   startDate?: string; // YYYY-MM-DD
   durationWeeks?: string;
@@ -47,6 +48,7 @@ export const PROJECT_FIELDS = [
   'domain',
   'prd',
   'pic',
+  'members',
   'value',
   'startDate',
   'durationWeeks',
@@ -92,6 +94,14 @@ export const addWeeks = (start?: string, weeks?: string) => {
   const d = new Date(start + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + Math.round(n * 7));
   return d.toISOString().slice(0, 10);
+};
+
+// Số tuần giữa ngày bắt đầu và hạn (1 chữ số lẻ, cộng ngược lại ra đúng hạn); '' nếu thiếu/ngược.
+export const weeksBetween = (start?: string, due?: string) => {
+  const ok = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (!ok(start) || !ok(due)) return '';
+  const days = Math.round((Date.parse(due + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / DAY_MS);
+  return days > 0 ? String(Math.round((days / 7) * 10) / 10) : '';
 };
 
 // Ô PRD có thể chứa nhiều link (mỗi dòng một link, hoặc cách nhau bằng dấu cách/phẩy).

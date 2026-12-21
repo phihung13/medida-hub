@@ -19,6 +19,7 @@ import {
   mergeAiConfig,
   weekOf,
 } from '@gitroom/helpers/utils/ai-board.logic';
+import { membersOf } from '@gitroom/helpers/utils/members';
 import { useAiApi, useAiConfig, useAiProjects, useAiSheetComments } from './ai-board.hooks';
 import { AiKanbanView, QuickAddResult, aiAlerts } from './ai.kanban';
 import { AiListView } from './ai.list';
@@ -150,7 +151,7 @@ const Board: FC = () => {
   const stageOf = useCallback((p: AiProject) => config.stages.find((s) => s.id === p.status), [config]);
 
   /* ---------- bộ lọc ---------- */
-  const people = useMemo(() => [...new Set(projects.map((p) => p.pic || '').filter(Boolean))].sort(), [projects]);
+  const people = useMemo(() => [...new Set(projects.flatMap((p) => [p.pic || '', ...membersOf(p.members)]).filter(Boolean))].sort(), [projects]);
   const fp = people.includes(fPerson) ? fPerson : '';
   const fs = config.stages.some((s) => s.id === fStage) ? fStage : '';
 
@@ -177,12 +178,12 @@ const Board: FC = () => {
     return projects.filter((p) => {
       const st = stageOf(p);
       const a = aiAlerts(p, st);
-      if (fp && p.pic !== fp) return false;
+      if (fp && p.pic !== fp && !membersOf(p.members).includes(fp)) return false;
       if (fs && p.status !== fs) return false;
       if (fc && !commentsIn(p, fc)) return false;
-      if (k && !`${p.name} ${p.domain} ${p.prd || ''} ${p.lastComment?.content || ''} ${p.value} ${p.pic}`.toLowerCase().includes(k)) return false;
+      if (k && !`${p.name} ${p.domain} ${p.prd || ''} ${p.lastComment?.content || ''} ${p.value} ${p.pic} ${p.members || ''}`.toLowerCase().includes(k)) return false;
       if (alertFilter === 'red') return sevOf(a) === 'red';
-      if (alertFilter === 'soon') return !!p.requiredDate && a.some((x) => x[0] === 'amber' && /đến hạn/.test(x[1]));
+      if (alertFilter === 'soon') return !!p.requiredDate && a.some((x) => /đến hạn/.test(x[1]));
       if (alertFilter === 'nodate') return !st?.done && !p.requiredDate;
       if (alertFilter === 'nopic') return !p.pic;
       return true;
@@ -194,7 +195,7 @@ const Board: FC = () => {
     const open = projects.filter((p) => !stageOf(p)?.done);
     return {
       red: open.filter((p) => sevOf(aiAlerts(p, stageOf(p))) === 'red').length,
-      soon: open.filter((p) => !!p.requiredDate && aiAlerts(p, stageOf(p)).some((x) => x[0] === 'amber' && /đến hạn/.test(x[1]))).length,
+      soon: open.filter((p) => !!p.requiredDate && aiAlerts(p, stageOf(p)).some((x) => /đến hạn/.test(x[1]))).length,
       nodate: open.filter((p) => !p.requiredDate).length,
       nopic: projects.filter((p) => !p.pic).length,
       running: projects.filter((p) => stageOf(p)?.limited).length,
@@ -290,6 +291,7 @@ const Board: FC = () => {
       meta.linkLabel,
       meta.docLabel,
       'Phụ trách',
+      'Người cùng làm',
       'Giai đoạn',
       'Bắt đầu',
       'Thời lượng (tuần)',
@@ -305,6 +307,7 @@ const Board: FC = () => {
         p.domain,
         p.prd,
         p.pic,
+        p.members,
         stageOf(p)?.name || p.status,
         p.startDate,
         p.durationWeeks,
@@ -475,8 +478,8 @@ const Board: FC = () => {
 
       <main className="px-[16px] min-w-0">
         <div className="flex flex-wrap gap-[8px] pt-[14px] pb-[4px]">
-          <Chip sev={sum.red ? 'red' : 'green'} label="Quá hạn" n={sum.red} pressed={alertFilter === 'red'} onClick={() => toggleAf('red')} />
-          <Chip sev={sum.soon ? 'amber' : 'green'} label="Đến hạn trong 7 ngày" n={sum.soon} pressed={alertFilter === 'soon'} onClick={() => toggleAf('soon')} />
+          <Chip sev={sum.red ? 'red' : 'green'} label="Đỏ: quá hạn / còn ≤1 ngày" n={sum.red} pressed={alertFilter === 'red'} onClick={() => toggleAf('red')} />
+          <Chip sev={sum.soon ? 'amber' : 'green'} label="Đến hạn trong 3 ngày" n={sum.soon} pressed={alertFilter === 'soon'} onClick={() => toggleAf('soon')} />
           <Chip sev={sum.nodate ? 'amber' : 'green'} label="Chưa có hạn" n={sum.nodate} pressed={alertFilter === 'nodate'} onClick={() => toggleAf('nodate')} />
           <Chip sev={sum.nopic ? 'amber' : 'green'} label="Chưa gán người" n={sum.nopic} pressed={alertFilter === 'nopic'} onClick={() => toggleAf('nopic')} />
           <Chip
@@ -503,8 +506,8 @@ const Board: FC = () => {
           ) : (
             'chưa cột nào áp giới hạn; '
           )}
-          hạn hoàn thành = <strong className="text-textColor">ngày bắt đầu + số tuần</strong>; quá hạn viền đỏ, còn dưới{' '}
-          <strong className="text-textColor">7 ngày</strong> viền vàng; cột đã xong không tính trễ;{' '}
+          hạn hoàn thành = <strong className="text-textColor">ngày bắt đầu + số tuần</strong>; còn{' '}
+          <strong className="text-textColor">3 ngày</strong> viền vàng, còn <strong className="text-textColor">1 ngày</strong> hoặc quá hạn viền đỏ; cột đã xong không tính trễ;{' '}
           <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-[4px] rounded-full bg-[#FF5A52] text-white text-[10px] font-[700] align-middle">
             2
           </span>{' '}
