@@ -27,7 +27,8 @@ export interface AiProject {
   members?: string; // người cùng làm, "a, b"
   value?: string;
   startDate?: string; // YYYY-MM-DD
-  durationWeeks?: string;
+  durationWeeks?: string; // suy ra từ durationDays (giữ cho dữ liệu cũ / MCP)
+  durationDays?: string; // thời lượng chuẩn, tính bằng ngày
   requiredDate?: string; // YYYY-MM-DD
   notes?: string; // chỉ gửi lên: thành bình luận mới, không lưu trong dự án
   commentCount?: number;
@@ -52,6 +53,7 @@ export const PROJECT_FIELDS = [
   'value',
   'startDate',
   'durationWeeks',
+  'durationDays',
   'requiredDate',
   'notes',
 ] as const;
@@ -94,6 +96,39 @@ export const addWeeks = (start?: string, weeks?: string) => {
   const d = new Date(start + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + Math.round(n * 7));
   return d.toISOString().slice(0, 10);
+};
+
+// ---- Thời lượng tính theo NGÀY (chuẩn); số tuần chỉ là cách nhập / hiển thị tiện ----
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const daysOfWeeks = (w?: string) => {
+  const n = parseFloat(String(w ?? '').replace(',', '.'));
+  return n > 0 ? String(Math.round(n * 7)) : '';
+};
+export const weeksOfDays = (d?: string) => {
+  const n = parseInt(String(d ?? ''), 10);
+  if (!(n > 0)) return '';
+  return String(n % 7 === 0 ? n / 7 : Math.round((n / 7) * 10) / 10);
+};
+// Thời lượng chuẩn (ngày) của một dự án: durationDays, không có thì suy từ số tuần cũ.
+export const daysOf = (p: { durationDays?: string; durationWeeks?: string }) =>
+  String(p.durationDays || '').trim() || daysOfWeeks(p.durationWeeks);
+// "2 tuần" khi tròn tuần, còn lại "10 ngày"; '' nếu chưa có.
+export const durationLabel = (p: { durationDays?: string; durationWeeks?: string }) => {
+  const n = parseInt(daysOf(p), 10);
+  if (!(n > 0)) return '';
+  return n % 7 === 0 ? `${n / 7} tuần` : `${n} ngày`;
+};
+export const addDays = (start?: string, days?: string) => {
+  const n = parseInt(String(days ?? ''), 10);
+  if (!start || !DATE_RE.test(start) || !(n > 0)) return '';
+  const d = new Date(start + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export const daysBetween = (start?: string, due?: string) => {
+  if (!start || !due || !DATE_RE.test(start) || !DATE_RE.test(due)) return '';
+  const n = Math.round((Date.parse(due + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / DAY_MS);
+  return n > 0 ? String(n) : '';
 };
 
 // Số tuần giữa ngày bắt đầu và hạn (1 chữ số lẻ, cộng ngược lại ra đúng hạn); '' nếu thiếu/ngược.

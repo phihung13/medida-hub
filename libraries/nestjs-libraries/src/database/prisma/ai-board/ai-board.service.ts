@@ -9,7 +9,10 @@ import {
   mergeAiConfig,
   sanitizeAiConfig,
   seedProjects,
-  weeksBetween,
+  daysBetween,
+  daysOf,
+  daysOfWeeks,
+  weeksOfDays,
 } from '@gitroom/helpers/utils/ai-board.logic';
 import { SHEET_COMMENTS } from '@gitroom/nestjs-libraries/database/prisma/ai-board/ai-board.sheet-comments';
 
@@ -100,8 +103,7 @@ export class AiBoardService {
     }
     return rows.filter((row) => boardOf((row.data as any)?.board) === board).map((row) => ({
       ...(row.data as any),
-      // Có ngày bắt đầu + hạn mà chưa điền số tuần → tự tính.
-      durationWeeks: (row.data as any)?.durationWeeks || weeksBetween((row.data as any)?.startDate, (row.data as any)?.requiredDate),
+      ...this.durations(row.data as any),
       id: row.id,
       status: row.status,
       commentCount: row._count.comments,
@@ -110,6 +112,12 @@ export class AiBoardService {
         : null,
       commentDates: datesOf.get(row.id) || [],
     }));
+  }
+
+  // Thời lượng chuẩn = ngày; số tuần suy ra. Thiếu cả hai mà có ngày bắt đầu + hạn → tự tính.
+  private durations(d: Record<string, any> | null | undefined) {
+    const days = daysOf(d || {}) || daysBetween(d?.startDate, d?.requiredDate);
+    return { durationDays: days, durationWeeks: String(d?.durationWeeks || '') || weeksOfDays(days) };
   }
 
   // id = null → thêm mới; có id → sửa một phần (gồm cả chuyển cột).
@@ -130,6 +138,14 @@ export class AiBoardService {
       throw new BadRequestException(`Cột “${status}” không có.`);
     }
     const all: Record<string, string> = { ...(base ? pickFields(base) : {}), ...pickFields(body) };
+    if (body?.durationDays !== undefined) {
+      const raw = String(body.durationDays ?? '').trim();
+      if (raw && !/^\d{1,4}$/.test(raw)) throw new BadRequestException('Số ngày phải là số nguyên.');
+      all.durationDays = raw;
+      all.durationWeeks = weeksOfDays(raw);
+    } else if (body?.durationWeeks !== undefined) {
+      all.durationDays = daysOfWeeks(all.durationWeeks);
+    }
     const { notes, ...data } = all;
     if (!data.name) {
       throw new BadRequestException('Dự án cần có tên.');
