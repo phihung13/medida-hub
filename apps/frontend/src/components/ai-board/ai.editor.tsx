@@ -13,8 +13,12 @@ import {
   AiConfig,
   AiProject,
   RECENT,
-  addWeeks,
-  weeksBetween,
+  addDays,
+  daysBetween,
+  daysOf,
+  daysOfWeeks,
+  durationLabel,
+  weeksOfDays,
   checkAiLimit,
   prdKind,
   prdLinks,
@@ -43,6 +47,7 @@ type Form = {
   value: string;
   startDate: string;
   durationWeeks: string;
+  durationDays: string;
   requiredDate: string;
   status: string;
   notes: string;
@@ -178,7 +183,8 @@ export const AiEditorSheet: FC<{
       members: s(c.members),
       value: s(c.value),
       startDate: s(c.startDate),
-      durationWeeks: s(c.durationWeeks) || weeksBetween(c.startDate, c.requiredDate),
+      durationWeeks: s(c.durationWeeks) || weeksOfDays(daysOf(c) || daysBetween(c.startDate, c.requiredDate)),
+      durationDays: daysOf(c) || daysBetween(c.startDate, c.requiredDate),
       requiredDate: s(c.requiredDate),
       status: s(c.status),
       notes: '',
@@ -228,7 +234,7 @@ export const AiEditorSheet: FC<{
   /* ---- gợi ý tính trực tiếp từ dữ liệu đang nhập ---- */
   const d = read();
   const stage = config.stages.find((x) => x.id === d.status);
-  const auto = addWeeks(d.startDate, d.durationWeeks);
+  const auto = addDays(d.startDate, d.durationDays);
   const t = today();
   const dlWarn: string[] = [];
   if (!stage?.done) {
@@ -253,23 +259,31 @@ export const AiEditorSheet: FC<{
     dueTyped.current = !!e.target.value;
     setF((p) => {
       const n = { ...p, requiredDate: e.target.value };
-      if (n.startDate && n.requiredDate) n.durationWeeks = weeksBetween(n.startDate, n.requiredDate);
+      if (n.startDate && n.requiredDate) {
+        n.durationDays = daysBetween(n.startDate, n.requiredDate);
+        n.durationWeeks = weeksOfDays(n.durationDays);
+      }
       return n;
     });
   };
   // Đổi ngày bắt đầu / số tuần: hạn đang trống hoặc đang đúng bằng hạn tự tính thì tính lại.
-  const setTiming = (k: 'startDate' | 'durationWeeks') => (e: { target: { value: string } }) =>
+  const setTiming = (k: 'startDate' | 'durationWeeks' | 'durationDays') => (e: { target: { value: string } }) =>
     setF((p) => {
-      const prevAuto = addWeeks(p.startDate, p.durationWeeks);
-      const n = { ...p, [k]: e.target.value };
-      // Chỉ nhập số tuần mà chưa có ngày bắt đầu: mặc định bắt đầu hôm nay rồi tự tính hạn.
-      if (k === 'durationWeeks' && !n.startDate && parseFloat(String(n.durationWeeks).replace(',', '.')) > 0) n.startDate = today();
-      const a = addWeeks(n.startDate, n.durationWeeks);
+      const v = e.target.value;
+      const prevAuto = addDays(p.startDate, p.durationDays);
+      const n = { ...p, [k]: v };
+      if (k === 'durationWeeks') n.durationDays = daysOfWeeks(v);
+      if (k === 'durationDays') n.durationWeeks = weeksOfDays(v);
+      // Chỉ nhập thời lượng mà chưa có ngày bắt đầu: mặc định bắt đầu hôm nay rồi tự tính hạn.
+      if (k !== 'startDate' && !n.startDate && parseInt(n.durationDays, 10) > 0) n.startDate = today();
+      const a = addDays(n.startDate, n.durationDays);
       const keepDue = k === 'startDate' && p.requiredDate && (dueTyped.current || p.requiredDate !== prevAuto);
-      if (keepDue) n.durationWeeks = weeksBetween(n.startDate, n.requiredDate);
-      else if (a && (k === 'durationWeeks' || !p.requiredDate || p.requiredDate === prevAuto)) {
+      if (keepDue) {
+        n.durationDays = daysBetween(n.startDate, n.requiredDate);
+        n.durationWeeks = weeksOfDays(n.durationDays);
+      } else if (a && (k !== 'startDate' || !p.requiredDate || p.requiredDate === prevAuto)) {
         n.requiredDate = a;
-        if (k === 'durationWeeks') dueTyped.current = false;
+        if (k !== 'startDate') dueTyped.current = false;
       }
       return n;
     });
@@ -354,12 +368,17 @@ export const AiEditorSheet: FC<{
         </Fieldset>
 
         <Fieldset legend="Thời gian · điền trước để tính hạn">
-          <div className="grid grid-cols-3 max-[520px]:grid-cols-1 gap-[12px]">
+          <div className="grid grid-cols-[1fr_1.7fr_1fr] max-[520px]:grid-cols-1 gap-[12px]">
             <Field label="Ngày bắt đầu" htmlFor={fid('start')}>
               <input id={fid('start')} type="date" className={inputCls} value={f.startDate} onChange={setTiming('startDate')} />
             </Field>
-            <Field label="Thời lượng (tuần)" htmlFor={fid('weeks')}>
-              <input id={fid('weeks')} type="number" min="0" step="any" className={inputCls} value={f.durationWeeks} onChange={setTiming('durationWeeks')} />
+            <Field label="Thời lượng" htmlFor={fid('weeks')}>
+              <div className="flex items-center gap-[6px]">
+                <input id={fid('weeks')} aria-label="Số tuần" type="number" min="0" step="any" className={inputCls} value={f.durationWeeks} onChange={setTiming('durationWeeks')} />
+                <span className="text-[12px] text-textItemBlur">tuần</span>
+                <input aria-label="Số ngày" type="number" min="0" step="1" className={inputCls} value={f.durationDays} onChange={setTiming('durationDays')} />
+                <span className="text-[12px] text-textItemBlur">ngày</span>
+              </div>
             </Field>
             <Field label="Hạn hoàn thành" htmlFor={fid('due')}>
               <input id={fid('due')} type="date" className={inputCls} value={f.requiredDate} onChange={setDue} />
@@ -367,10 +386,10 @@ export const AiEditorSheet: FC<{
           </div>
           <div className="bg-btnPrimary/10 rounded-[6px] px-[11px] py-[9px] text-[12.5px]">
             {!auto ? (
-              'Chọn ngày bắt đầu + hạn → tự tính số tuần; hoặc nhập số tuần → tự tính hạn (ngày bắt đầu mặc định hôm nay).'
+              'Chọn ngày bắt đầu + hạn → tự tính thời lượng; hoặc nhập số tuần / số ngày → tự tính hạn (ngày bắt đầu mặc định hôm nay).'
             ) : (
               <>
-                Bắt đầu: <strong>{fmt(d.startDate)}</strong> · Thời lượng: <strong>{d.durationWeeks} tuần</strong> · Hạn theo thời lượng:{' '}
+                Bắt đầu: <strong>{fmt(d.startDate)}</strong> · Thời lượng: <strong>{durationLabel(d)}</strong> · Hạn theo thời lượng:{' '}
                 <strong>{fmt(auto)}</strong>{' '}
                 {d.requiredDate !== auto && (
                   <button type="button" className={clsx(btnCls('default', true), 'ms-[6px]')} onClick={fillDue}>

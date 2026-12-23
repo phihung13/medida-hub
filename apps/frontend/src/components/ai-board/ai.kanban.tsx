@@ -12,8 +12,9 @@ import {
   AiProject,
   AiStage,
   RECENT,
-  addWeeks,
-  weeksBetween,
+  addDays,
+  daysOf,
+  durationLabel,
   prdKind,
   prdLinks,
   checkAiLimit,
@@ -202,7 +203,7 @@ const Card: FC<{
   const next = idx >= 0 && idx < stages.length - 1 ? stages[idx + 1] : null;
   const reds = a.filter((x) => x[0] === 'red').length;
   const url = projectUrl(p.domain);
-  const auto = addWeeks(p.startDate, p.durationWeeks);
+  const auto = addDays(p.startDate, daysOf(p));
   const fresh = commentsIn(p, cw);
   return (
     <article
@@ -291,7 +292,7 @@ const Card: FC<{
         </div>
       )}
       <div className="grid grid-cols-3 gap-[6px] border-y border-newBgLineColor py-[4px]">
-        <Stat label="Thời lượng" value={p.durationWeeks ? p.durationWeeks + ' tuần' : ''} />
+        <Stat label="Thời lượng" value={durationLabel(p)} />
         <Stat label="Bắt đầu" value={p.startDate ? fmt(p.startDate) : ''} />
         <Stat label="Hạn" value={p.requiredDate ? fmt(p.requiredDate) : ''} />
       </div>
@@ -309,7 +310,7 @@ const Card: FC<{
             <dt className="text-textItemBlur">Bắt đầu</dt>
             <dd className="m-0 font-mono text-[11.5px] tabular-nums">
               {fmt(p.startDate)}
-              {p.durationWeeks ? ' · ' + p.durationWeeks + ' tuần' : ''}
+              {durationLabel(p) ? ' · ' + durationLabel(p) : ''}
             </dd>
             <dt className="text-textItemBlur">Hạn</dt>
             <dd className="m-0 font-mono text-[11.5px] tabular-nums">

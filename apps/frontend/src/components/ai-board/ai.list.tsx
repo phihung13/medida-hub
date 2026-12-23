@@ -4,7 +4,7 @@ import { FC, Fragment, useState } from 'react';
 import { fmt, sevOf } from '@gitroom/frontend/components/media-board/logic';
 import { ExtLink, Pill, btnCls } from '@gitroom/frontend/components/media-board/ui';
 import { useBoard } from './board.context';
-import { BOARDS, AiConfig, AiProject, RECENT, commentWindowName, commentsIn, prdKind, prdLinks } from '@gitroom/helpers/utils/ai-board.logic';
+import { BOARDS, AiConfig, AiProject, RECENT, commentWindowName, commentsIn, prdKind, prdLinks, durationLabel } from '@gitroom/helpers/utils/ai-board.logic';
 import { aiAlerts, projectUrl } from './ai.kanban';
 
 // Danh sách dự án — CHÉP NGUYÊN khung media-board/list.tsx (nhóm, sắp xếp theo
@@ -16,7 +16,7 @@ const listCols = (meta: (typeof BOARDS)['ai']): [string, string][] => [
   ['prd', meta.docLabel],
   ['pic', 'Phụ trách'],
   ['startDate', 'Bắt đầu'],
-  ['durationWeeks', 'Thời lượng'],
+  ['durationDays', 'Thời lượng'],
   ['requiredDate', 'Hạn'],
   ['value', meta.valueLabel],
   ['status', 'Giai đoạn'],
@@ -132,7 +132,7 @@ export const AiListView: FC<{
                             {!!p.members && <div className="text-textItemBlur">+ {p.members}</div>}
                           </td>
                           <td className={`${cell} ${mono}`}>{fmt(p.startDate)}</td>
-                          <td className={`${cell} ${mono}`}>{p.durationWeeks ? p.durationWeeks + ' tuần' : '—'}</td>
+                          <td className={`${cell} ${mono}`}>{durationLabel(p) || '—'}</td>
                           <td className={`${cell} ${mono}`}>{fmt(p.requiredDate)}</td>
                           <td className={cell}>{p.value || ''}</td>
                           <td className={cell}>
