@@ -163,7 +163,13 @@ export async function pushToPostiz({
       agent: 'zalo-bot',
       date: new Date(Date.now() + (type === 'now' ? 0 : 2 * 3600 * 1000) + i * 60 * 1000).toISOString(),
       // Tag "Zalo" để Media Hub nhận diện bài chờ duyệt từ nhóm Zalo.
-      tags: [{ value: 'Zalo', label: 'Zalo' }],
+      // + tag TÊN NHÓM/LỚP để lịch hiển thị bài nháp này đến từ nhóm nào.
+      tags: [
+        { value: 'Zalo', label: 'Zalo' },
+        ...(String(groupName || '').trim() && String(groupName).trim().toLowerCase() !== 'zalo'
+          ? [{ value: String(groupName).trim().slice(0, 60), label: String(groupName).trim().slice(0, 60) }]
+          : []),
+      ],
       shortLink: false,
       ...(shareStat ? { shareStat } : {}),
       posts: [
