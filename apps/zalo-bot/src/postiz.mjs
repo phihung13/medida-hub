@@ -137,7 +137,21 @@ export async function pushToPostiz({
     })),
     ...(videoPaths || []).map((f, i) => ({ f, alt: (videoCaptions || [])[i] || '', hidden: false, hiddenReason: '' })),
   ];
-  for (const { f, alt, hidden, hiddenReason } of files) {
+  // Một đợt Zalo có thể lên tới hàng nghìn ảnh (từng thấy 1675) → body vượt giới hạn
+  // và Hub từ chối (413), mất cả bài. Giữ MỌI ảnh hiện + video; ảnh ẩn (chỉ để
+  // người duyệt đổi ảnh) lấy tối đa tới mức trần, phần dư vẫn nằm trong thư mục của bot.
+  const maxMedia = Number(process.env.POSTIZ_MAX_MEDIA) || 200;
+  let hiddenBudget = Math.max(0, maxMedia - files.filter((x) => !x.hidden).length);
+  const pushFiles = files.filter((x) => {
+    if (!x.hidden) return true;
+    if (hiddenBudget <= 0) return false;
+    hiddenBudget--;
+    return true;
+  });
+  if (pushFiles.length < files.length) {
+    console.log(`[postiz] "${groupName}": ${files.length} media → đẩy ${pushFiles.length} (bỏ bớt ${files.length - pushFiles.length} ảnh ẩn vượt trần ${maxMedia}).`);
+  }
+  for (const { f, alt, hidden, hiddenReason } of pushFiles) {
     try {
       const m = await uploadLocalFile(base, apiKey, f);
       media.push({

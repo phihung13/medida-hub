@@ -117,7 +117,7 @@ async function start() {
   );
 
   app.use(
-    ['/copilot/{*splat}', '/posts', '/viral/{*splat}'],
+    ['/copilot/{*splat}', '/posts', '/viral/{*splat}', '/public/{*splat}'],
     (req: any, res: any, next: any) => {
       json({ limit: '50mb' })(req, res, next);
     }
